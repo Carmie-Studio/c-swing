@@ -5,7 +5,7 @@
 // kept set until a new set has arrived as a whole. The stamp below names the set. It is
 // written by scripts/update.mjs, and a test fails when it does not fit the files.
 
-const CACHE = 'c-swing-6a201169a0';
+const CACHE = 'c-swing-3032ed43ef';
 const LIBRARY = 'c-swing-mediapipe-0.10.35'; // big and rarely changed, so it outlives an update of the app
 
 const SHELL = [

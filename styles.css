@@ -202,10 +202,10 @@ footer.site { display: none; }
 
 /* ---------------------------------------------------------------- first page */
 
-.home { display: flex; flex-direction: column; min-height: 100svh; padding-top: 0; padding-bottom: calc(var(--dock) + 1rem); position: relative; }
+.home { max-width: none; display: flex; flex-direction: column; min-height: 100svh; padding-top: 0; padding-bottom: calc(var(--dock) + 1rem); position: relative; }
 /* The range comes out of the fog, so the words always sit on plain ground. */
 .home .scene { flex: 1 1 9rem; min-height: 9rem; height: 0; margin-inline: -1rem; width: auto; mask-image: linear-gradient(transparent, #000 16%, #000 80%, transparent); }
-.pitch { flex: none; display: grid; gap: .75rem; }
+.pitch { flex: none; display: grid; gap: .75rem; width: min(100%, 36rem); margin-inline: auto; }
 .pitch h1 { font-size: clamp(2.125rem, 10vw, 2.75rem); line-height: 1; font-weight: 830; font-stretch: 118%; letter-spacing: -.03em; }
 .pitch h1 span { display: block; }
 .pitch .main { margin-top: .375rem; }
@@ -418,8 +418,8 @@ button.share { position: absolute; top: .625rem; right: .625rem; background: rgb
 
   main > * { padding: 1.5rem 2.5rem 4rem; }
   .home { max-width: 76rem; flex-direction: row; align-items: center; min-height: min(46rem, calc(100svh - 5rem)); }
-  .home .scene { position: absolute; inset: 0; height: 100%; margin: 0; border-radius: 2.5rem; mask-image: linear-gradient(90deg, transparent 26%, rgb(0 0 0 / .25) 44%, #000 62%), linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-composite: intersect; }
-  .pitch { position: relative; width: min(34rem, 48%); gap: 1.125rem; }
+  .home .scene { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 2.5rem; mask-image: linear-gradient(90deg, transparent 26%, rgb(0 0 0 / .25) 44%, #000 62%), linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-composite: intersect; }
+  .pitch { position: relative; margin-inline: 0; width: min(34rem, 48%); gap: 1.125rem; }
   .pitch h1 { font-size: clamp(2.5rem, 4.6vw, 4.25rem); }
   .pitch .main { width: auto; justify-self: start; min-width: 18rem; }
   .pitch > p:not(.hint) { font-size: 1.1875rem; }
