@@ -1,0 +1,31 @@
+{
+  "name": "c-swing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A free golf swing coach that runs in your browser and tells you the one thing to fix first.",
+  "license": "MIT",
+  "author": "Carmie Inc.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "update": "node scripts/update.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Carmie-Studio/c-swing.git"
+  },
+  "bugs": "https://github.com/Carmie-Studio/c-swing/issues",
+  "homepage": "https://github.com/Carmie-Studio/c-swing#readme",
+  "keywords": [
+    "golf",
+    "golf swing",
+    "pose estimation",
+    "mediapipe",
+    "offline",
+    "privacy"
+  ]
+}

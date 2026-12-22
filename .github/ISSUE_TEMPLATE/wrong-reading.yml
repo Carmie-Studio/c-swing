@@ -1,0 +1,26 @@
+name: Wrong reading
+description: The app misread a swing, or the advice did not fit
+labels: [reading]
+body:
+  - type: markdown
+    attributes:
+      value: Please share videos only of yourself, or of someone who said yes.
+  - type: dropdown
+    id: view
+    attributes: { label: Filmed from, options: [The front, The side] }
+    validations: { required: true }
+  - type: dropdown
+    id: club
+    attributes: { label: Club, options: [Iron or wedge, Driver or wood] }
+    validations: { required: true }
+  - type: textarea
+    id: said
+    attributes: { label: What did the app say?, description: Copy the problem and the numbers from "Details" }
+    validations: { required: true }
+  - type: textarea
+    id: seen
+    attributes: { label: What do you see instead? }
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes: { label: Phone or computer, and browser }

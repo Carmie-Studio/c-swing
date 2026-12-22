@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Nothing may load from or be sent to anywhere else. The one exception is the file with the body model. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; media-src blob:; connect-src 'self' https://storage.googleapis.com/mediapipe-models/; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>C-swing: a free golf swing coach</title>
+<meta name="description" content="Import a swing video. Get your top problem drawn on your own picture and one drill that suits your body. Free, open source, no account, and your video never leaves your device.">
+<meta name="theme-color" content="#edf1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10201a" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="C-swing">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site">
+  <!-- Say "see swing": the C is an eye, and the ball is what it looks at. -->
+  <a class="brand" href="./" aria-label="C-swing"><svg viewBox="0 0 38 32" aria-hidden="true"><path d="M33 9.4C29.6 5.4 24.6 3.2 19.2 3.2 10.6 3.2 5.2 7.8 2.8 16c2.4 8.2 7.8 12.8 16.4 12.8 5.4 0 10.4-2.2 13.8-6.2"/><circle cx="19.2" cy="16" r="5"/></svg>-swing</a>
+  <div class="dock">
+    <nav aria-label="Main">
+      <a href="#swing"><svg viewBox="0 0 38 32" aria-hidden="true"><path d="M33 9.4C29.6 5.4 24.6 3.2 19.2 3.2 10.6 3.2 5.2 7.8 2.8 16c2.4 8.2 7.8 12.8 16.4 12.8 5.4 0 10.4-2.2 13.8-6.2"/><circle cx="19.2" cy="16" r="5"/></svg>Swing</a>
+      <a href="#practice"><svg viewBox="0 0 38 32" aria-hidden="true"><path d="M14 20.5h10M19 20.5V28M8 28.6h22"/><circle cx="19" cy="10.5" r="7.2"/></svg>Practice</a>
+      <a href="#progress"><svg viewBox="0 0 38 32" aria-hidden="true"><path d="M5 28.4c8.5 0 9.5-9 19-10.4M25.5 28.4V4"/><path class="full" d="M25.5 3.6 35 7.7l-9.5 4.2z"/></svg>Progress</a>
+    </nav>
+    <button class="import" type="button" aria-label="Import a swing video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Import</span></button>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="site">
+  <p>C-swing by Carmie Inc. is free and open source. It is practice help, not medical advice and not a replacement for a coach.</p>
+</footer>
+<div class="drop" aria-hidden="true"><p>Drop your swing video</p></div>
+<div class="tray" role="status"></div>
+<noscript><p class="noscript">C-swing reads your video right here in the browser, so it needs JavaScript.</p></noscript>
+</body>
+</html>
