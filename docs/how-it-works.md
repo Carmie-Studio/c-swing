@@ -57,6 +57,8 @@ On 360 simulated swings with known values, filmed at 30, 60 and 120 pictures a s
 
 Real video is harder than that: loose clothes, blur and hidden joints add error that a simulation does not have. A test of the same model family on golf clips found about 1.6° for the lean at the top and 3.7° for knee bend ([KTH thesis](http://urn.kb.se/resolve?urn=urn:nbn:se:kth:diva-329035)). So the ranges are wide, and small misses are called "polish".
 
+We also drew 27 swings as videos and sent them through the whole app, body model included. The hip shift at impact came out 0.9 cm off on average and 3.6 cm at worst. The hip slide going back read about 2.5 cm too small, because the body model plays big moves down. The ranges are made for these readings, not for true centimeters.
+
 ## 3. Where the ranges come from
 
 Nobody publishes cutoffs for a single phone camera, so these are our own estimates. We started from published averages (listed in [research.md](research.md)), then moved each range to fit this ruler, because every system places the joints a little differently. The check: skilled golfers must come out clean, and club golfers must show what a coach can see on their video.
