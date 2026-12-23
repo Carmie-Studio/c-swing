@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simulateSwing, filmSwing } from '../src/sim/golfer.js';
 import { readSwing } from '../src/engine/read.js';
+import { LM } from '../src/engine/landmarks.js';
 import { findEvents, findSwings, pickSwing, handTrack, swingWindow, SwingNotFound } from '../src/engine/phases.js';
 import { sampleTimes } from '../src/track.js';
 
@@ -43,6 +44,76 @@ test('says how far the camera is from the ideal spot', () => {
   const { setup } = read({}, 'face_on', { camera: { yaw: 25 } });
   assert.equal(setup.view, 'face_on');
   near(setup.offAngle, 25, 8, 'angle');
+});
+
+const MOVES = { face_on: ['sway', 'headDrift', 'shift', 'headBehind'], down_the_line: ['thrust', 'headRise'] };
+
+test('pictures with left and right mixed up change nothing', () => {
+  const all = Object.keys(LM).filter((name) => name.startsWith('left')).map((name) => name.slice(4)), legs = ['Hip', 'Knee', 'Ankle', 'Heel', 'Foot'];
+  const mixUp = (good, t, pictures, parts, share = 1) => {
+    const { frames } = good.film, first = frames.findIndex((f) => f.t >= t) - Math.ceil(pictures / 2);
+    const mix = (p, q) => ({ x: p.x + share * (q.x - p.x), y: p.y + share * (q.y - p.y), z: p.z + share * (q.z - p.z), v: p.v });
+    const trade = (points) => { const out = [...points]; for (const part of parts) { const l = LM['left' + part], r = LM['right' + part]; [out[l], out[r]] = [mix(points[l], points[r]), mix(points[r], points[l])]; } return out; };
+    return readSwing(frames.map((f, i) => (i >= first && i < first + pictures ? { ...f, image: trade(f.image), world: trade(f.world) } : f)), { heightCm: 178 });
+  };
+  // The body model did this on our clips for one to four pictures in a row, mostly at
+  // impact, sometimes to the whole body and sometimes only to the legs.
+  for (const handed of ['right', 'left']) for (const fps of [30, 60]) {
+    const front = read({ handed }, 'face_on', { fps }), side = read({ handed }, 'down_the_line', { fps });
+    for (const pictures of [1, 2, 4]) for (const parts of [all, legs]) {
+      const what = `${handed} ${fps} fps, ${pictures} pictures, ${parts.length} pairs`, hit = mixUp(front, front.found.events.impact, pictures, parts);
+      for (const id of MOVES.face_on) near(value(hit, id), value(front, id), 0.5, `${what}, ${id}`);
+    }
+    // Not every mix up is complete: feet that seem to go only part of the way across.
+    for (const share of [0.4, 0.8]) for (const id of MOVES.face_on) near(value(mixUp(front, front.found.events.impact, 2, all, share), id), value(front, id), 1.5, `${handed} ${fps} fps, ${share} of the way, ${id}`);
+    // Crossed legs say nothing about the arms.
+    near(value(mixUp(front, front.found.events.top, 2, legs), 'leadArmTop'), value(front, 'leadArmTop'), 0.01, `${handed} ${fps} fps, arm at the top`);
+    near(value(mixUp(front, front.poses.through.t, 2, legs), 'throughArm'), value(front, 'throughArm'), 0.01, `${handed} ${fps} fps, arm after impact`);
+    // From the side the feet stand too close together to tell, but a few pictures do no harm.
+    for (const pictures of fps > 30 ? [1, 2, 4] : [1, 2]) for (const id of MOVES.down_the_line) near(value(mixUp(side, side.found.events.impact, pictures, all), id), value(side, id), 1.5, `${handed} ${fps} fps, side, ${pictures} pictures, ${id}`);
+  }
+});
+
+test('stepping through with the trail foot is not a mix up', () => {
+  const good = read({}, 'face_on', { fps: 60 }), { impact } = good.found.events;
+  const trail = ['Ankle', 'Heel', 'Foot', 'Knee'].map((part) => LM['right' + part]), wide = Math.abs(good.poses.address.image[LM.leftAnkle].x - good.poses.address.image[LM.rightAnkle].x);
+  const stepped = good.film.frames.map((f) => ({ ...f, image: f.image.map((p, i) => (trail.includes(i) && f.t > impact + 0.3 ? { ...p, x: p.x + 1.6 * wide * good.toTarget } : p)) }));
+  const walked = readSwing(stepped, { heightCm: 178 });
+  for (const id of [...MOVES.face_on, 'finishOver']) near(value(walked, id), value(good, id), id === 'finishOver' ? 0.1 : 0.5, id);
+});
+
+test('from the side, the foot behind the other leg can be anywhere', () => {
+  for (const handed of ['right', 'left']) for (const fps of [30, 60]) {
+    const good = read({ handed }, 'down_the_line', { fps }), lead = handed === 'left' ? 'right' : 'left';
+    const hidden = ['Ankle', 'Heel', 'Foot'].map((part) => LM[lead + part]);
+    // Real clips: a hidden foot jumped 10 cm to the side and 30 cm up around impact.
+    const jumps = (f) => (Math.abs(f.t - good.found.events.impact) < 0.15 ? f.image.map((p, i) => (hidden.includes(i) ? { ...p, x: p.x + 50, y: p.y - 150 } : p)) : f.image);
+    const bad = readSwing(good.film.frames.map((f) => ({ ...f, image: jumps(f) })), { heightCm: 178 });
+    for (const id of MOVES.down_the_line) near(value(bad, id), value(good, id), 0.5, `${handed} ${fps} fps, ${id}`);
+  }
+});
+
+test('from the side, the trail foot stands in for the hidden lead foot', () => {
+  const feet = (side) => ['Ankle', 'Heel', 'Foot'].map((part) => LM[side + part]);
+  const see = (good, ids, v) => readSwing(good.film.frames.map((f) => ({ ...f, image: f.image.map((p, i) => (ids.includes(i) ? { ...p, v } : p)) })), { heightCm: 178 });
+  for (const thrust of [0, 0.08]) {
+    const hidden = read({ thrust, impactBend: 26 }, 'down_the_line', { noise: {} }), seen = see(hidden, feet('left'), 0.98);
+    // The heel of the trail foot is on its way up at impact. That may cost a little, but not the height.
+    near(value(hidden, 'headRise'), value(seen, 'headRise'), 0.5, 'head height');
+    near(value(hidden, 'thrust'), value(seen, 'thrust'), 1.5, 'hips toward the ball');
+  }
+  // From the front the trail foot already moves at impact, so there it never stands in.
+  const front = read({}, 'face_on'), worse = see(front, feet('left'), 0.7);
+  for (const id of MOVES.face_on) near(value(worse, id), value(front, id), 0.01, id);
+});
+
+test('a phone that drifts or shakes in the hand does not count as a move', () => {
+  const slow = (t) => [25 * Math.sin(2 * t), 12 * Math.sin(3 * t)], shaky = (t) => [8 * Math.sin(25 * t), 5 * Math.sin(29 * t)]; // 25 is four times a second
+  for (const view of ['face_on', 'down_the_line']) for (const fps of [30, 60]) for (const hand of [slow, shaky]) {
+    const still = read({}, view, { fps });
+    const held = readSwing(still.film.frames.map((f) => ({ ...f, image: f.image.map((p) => ({ ...p, x: p.x + hand(f.t)[0], y: p.y + hand(f.t)[1] })) })), { heightCm: 178 });
+    for (const id of MOVES[view]) near(value(held, id), value(still, id), 1.5, `${view} ${fps} fps, ${hand.name}, ${id}`);
+  }
 });
 
 test('slow motion clips give the same tempo', () => {

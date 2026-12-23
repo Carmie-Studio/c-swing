@@ -27,7 +27,7 @@ export function marksFor(id, read, { club = 'iron', units = 'metric', frames = [
   const S = sides(setup.handed), view = setup.view;
   const A = poses.address.image, P = poses[frame].image;
   const px = (cm) => cm / ruler.cmPerPx;
-  const drift = frame === 'address' ? at(0, 0) : driftOf(poses, frame, setup.handed);
+  const drift = frame === 'address' ? at(0, 0) : driftOf(poses, frame, setup);
   const then = (p) => at(p.x + drift.x, p.y + drift.y); // an address point, where it would be in this frame
   const hip = hipsOf(P), sho = shouldersOf(P), head = headOf(P);
   const trunk = dist2(hipsOf(A), shouldersOf(A)), headR = 0.24 * trunk;

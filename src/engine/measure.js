@@ -16,25 +16,55 @@ import {
 export const SLOW_MOTION = 0.45;
 
 const ALL = Array.from({ length: 33 }, (_, i) => i);
+const LEGS = ['Hip', 'Knee', 'Ankle', 'Heel', 'Foot'].map((part) => [LM['left' + part], LM['right' + part]]);
+const FEET = LEGS.slice(2).flat();
 
 export const hipsOf = (p) => mid(p[LM.leftHip], p[LM.rightHip]);
 export const shouldersOf = (p) => mid(p[LM.leftShoulder], p[LM.rightShoulder]);
 export const headOf = (p) => mid(p[LM.leftEar], p[LM.rightEar]);
 export const handsOf = (p) => mid(p[LM.leftWrist], p[LM.rightWrist]);
 
-/** All 33 points at one moment, using neighbouring frames to calm the noise. */
-function poseAt(frames, t, sigma) {
+/**
+ * For a few pictures in a row the body model can take the left leg for the right one. Every
+ * move is measured against the feet, so at impact that looks like a slide of half a stance.
+ * Seen from the front, planted feet cannot trade places: when they seem to, the legs get
+ * their names back. After the swing the trail foot may really step past the lead foot.
+ */
+function untangle(frames, until) {
+  const across = (f) => f.image[LM.rightAnkle].x - f.image[LM.leftAnkle].x, usual = median(frames.map(across));
+  return frames.map((f) => {
+    if (f.t >= until || across(f) / usual > -0.3) return f;
+    const image = [...f.image];
+    for (const [l, r] of LEGS) [image[l], image[r]] = [image[r], image[l]];
+    return { ...f, image };
+  });
+}
+
+/**
+ * All 33 points at one moment, using neighbouring frames to calm the noise.
+ *
+ * Everything is measured against the feet, and planted feet hardly move. So a picture in
+ * which a foot is far from its middle place of `planted` seconds to either side was read
+ * badly and is left out. When most of them were, the middle place itself has to do.
+ */
+function poseAt(frames, t, sigma, planted = 3 * sigma) {
+  const nearest = [...frames].sort((p, q) => Math.abs(p.t - t) - Math.abs(q.t - t));
   let use = frames.filter((f) => Math.abs(f.t - t) <= 3 * sigma);
-  if (use.length < 2) {
-    use = [...frames].sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t)).slice(0, 2).sort((a, b) => a.t - b.t);
-  }
-  const ts = use.map((f) => f.t);
-  const at = (set, i) => {
-    const w = use.map((f) => (f[set][i].v ?? 1) + 0.05);
-    const get = (k) => estimateAt(ts, use.map((f) => f[set][i][k] ?? 0), t, sigma, w);
-    return { x: get('x'), y: get('y'), z: get('z'), v: mean(use.map((f) => f[set][i].v ?? 1)) };
+  if (use.length < 2) use = nearest.slice(0, 2).sort((p, q) => p.t - q.t);
+  const at = (set, i, from = use) => {
+    const ts = from.map((f) => f.t), w = from.map((f) => (f[set][i].v ?? 1) + 0.05);
+    const get = (k) => estimateAt(ts, from.map((f) => f[set][i][k] ?? 0), t, sigma, w);
+    return { x: get('x'), y: get('y'), z: get('z'), v: mean(from.map((f) => f[set][i].v ?? 1)) };
   };
-  return { t, image: ALL.map((i) => at('image', i)), world: ALL.map((i) => at('world', i)) };
+  const pose = { t, image: ALL.map((i) => at('image', i)), world: ALL.map((i) => at('world', i)) };
+
+  const stretch = nearest.filter((f, i) => i < 5 || Math.abs(f.t - t) <= planted);
+  const far = 0.12 * dist2(hipsOf(pose.image), shouldersOf(pose.image)); // about 6 cm
+  for (const i of FEET) {
+    const place = medianPoint(stretch.map((f) => f.image[i])), good = use.filter((f) => dist2(f.image[i], place) < far);
+    pose.image[i] = good.length > 1 && good.length > use.length / 2 ? at('image', i, good) : place;
+  }
+  return pose;
 }
 
 /** All 33 points averaged over a stretch where the golfer is still. */
@@ -73,12 +103,21 @@ function rulerFrom(address, heightCm) {
 /**
  * How far the picture itself has moved since address, in pixels. A hand held phone
  * drifts, planted feet do not. After the top only the lead foot is still planted.
+ *
+ * Filmed from the side, the trail leg hides the lead foot and the body model only guesses
+ * where it is, up to 30 cm wrong at impact. Then the trail foot counts, and only its toe
+ * for the height, because its heel is on the way up by then.
  */
-export function driftOf(poses, which, handed) {
-  const S = sides(handed), foot = (side) => [side('Ankle'), side('Heel'), side('Foot')];
-  const ref = which === 'top' ? [...foot(S.lead), ...foot(S.trail)] : foot(S.lead);
-  const a = poses.address.image, b = poses[which].image;
-  return { x: mean(ref.map((i) => b[i].x - a[i].x)), y: mean(ref.map((i) => b[i].y - a[i].y)) };
+export function driftOf(poses, which, { view, handed }) {
+  const S = sides(handed), a = poses.address.image, b = poses[which].image;
+  const [lead, trail] = [S.lead, S.trail].map((side) => [side('Ankle'), side('Heel'), side('Foot')]);
+  const moved = (points, k) => mean(points.map((i) => b[i][k] - a[i][k]));
+  const seen = (points) => mean(points.map((i) => b[i].v ?? 1));
+  if (view === 'down_the_line' && which === 'impact' && seen(trail) - seen(lead) > 0.1) {
+    return { x: moved(trail, 'x'), y: moved([S.trail('Foot')], 'y') };
+  }
+  const planted = which === 'top' ? [...lead, ...trail] : lead;
+  return { x: moved(planted, 'x'), y: moved(planted, 'y') };
 }
 
 /** Direction of a left to right body line, seen from above, in degrees. */
@@ -95,14 +134,15 @@ const bendOf = (pose, space, a, b, c) => 180 - jointAngle(pose[space][a], pose[s
  */
 export function measure(frames, found, setup, heightCm = 175) {
   const { events, quiet } = found;
-  const back = events.top - events.start, down = events.impact - events.top;
+  const back = events.top - events.start, down = events.impact - events.top, planted = 0.5 * down;
   const endOfClip = frames[frames.length - 1].t;
   const face = setup.view === 'face_on';
+  if (face) frames = untangle(frames, events.impact + down);
 
   const poses = {
     address: poseOver(frames, quiet.from, quiet.to),
-    top: poseAt(frames, events.top, 0.05 * back),
-    impact: poseAt(frames, events.impact, 0.07 * down),
+    top: poseAt(frames, events.top, 0.05 * back, planted),
+    impact: poseAt(frames, events.impact, 0.07 * down, planted),
   };
   if (events.finish !== null) poses.finish = poseOver(frames, events.finish, Math.min(endOfClip, events.finish + 0.8 * down));
 
@@ -128,7 +168,7 @@ export function measure(frames, found, setup, heightCm = 175) {
   const toBall = !face && Math.abs(facingX) > 0.4 ? Math.sign(facingX) : hand;
 
   const moved = (part, which) => {
-    const d = driftOf(poses, which, setup.handed), a = part(A.image), b = part(poses[which].image);
+    const d = driftOf(poses, which, setup), a = part(A.image), b = part(poses[which].image);
     return { x: cm(b.x - a.x - d.x), y: cm(b.y - a.y - d.y) };
   };
   const armSeen = (which, side) => {
@@ -192,7 +232,7 @@ export function measure(frames, found, setup, heightCm = 175) {
     // Just after impact the arms cross the picture, so the flat angle is the honest one.
     const tThrough = throughTime(found);
     if (tThrough !== null) {
-      poses.through = poseAt(frames, tThrough, 0.07 * down);
+      poses.through = poseAt(frames, tThrough, 0.07 * down, planted);
       put('throughArm', bendOf(poses.through, 'image', S.lead('Shoulder'), S.lead('Elbow'), S.lead('Wrist')), 0.65 * angle * speed * armSeen('through', S.lead));
     }
     if (poses.finish) {

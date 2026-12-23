@@ -33,7 +33,7 @@ export const METRICS = {
   knee: { name: 'Knee bend at address', unit: 'deg', ok: [11, 34], far: [-4, 58], wobble: 3, what: 'How bent your knees are before you swing. 0 is a straight leg.' },
   armHang: { name: 'Arm hang at address', unit: 'deg', plus: 'reaching out', minus: 'tucked in', ok: [-13, 15], far: [-32, 36], wobble: 3, what: 'Whether your hands hang under your shoulders.' },
   hipTurn: { name: 'Hip turn', unit: 'deg', ok: [22, 70], far: [0, 104], wobble: 8, what: 'How far your hips turn from address to the top. One phone reads this only roughly.' },
-  thrust: { name: 'Hips toward the ball', unit: 'cm', plus: 'toward the ball', minus: 'back', ok: [-9, 6.5], far: [-25, 15.5], wobble: 1.8, what: 'How far your hips have moved toward the ball at impact.' },
+  thrust: { name: 'Hips toward the ball', unit: 'cm', plus: 'toward the ball', minus: 'back', ok: [-9, 8.5], far: [-25, 17.5], wobble: 1.8, what: 'How far your hips have moved toward the ball at impact.' },
   bendLoss: { name: 'Posture kept to impact', unit: 'deg', plus: 'of bend lost', minus: 'of bend added', ok: [-12, 13], far: [-30, 30], wobble: 3, what: 'How your forward bend changes between address and impact.' },
   headRise: { name: 'Head height at impact', unit: 'cm', soft: true, plus: 'up', minus: 'down', ok: [-17, 4], far: [-34, 15], wobble: 2.5, what: 'How much your head has risen or dropped at impact.' },
   handsOut: { name: 'Hands coming down', unit: 'cm', plus: 'further out', minus: 'closer in', ok: [-15, 13], far: [-40, 32], wobble: 3.5, what: 'Your hand path coming down, compared with going up.' },

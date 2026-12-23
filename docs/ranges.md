@@ -27,7 +27,7 @@ All examples are for a right handed golfer. Ranges are wide on purpose: good gol
 | Knee bend at address | Side | 11° to 34° | same | 3 | How bent your knees are before you swing. 0 is a straight leg. |
 | Arm hang at address | Side | 13° tucked in to 15° reaching out | same | 3 | Whether your hands hang under your shoulders. |
 | Hip turn | Side | 22° to 70° | same | 8 | How far your hips turn from address to the top. One phone reads this only roughly. |
-| Hips toward the ball | Side | 9 cm back to 7 cm toward the ball | same | 1.8 | How far your hips have moved toward the ball at impact. |
+| Hips toward the ball | Side | 9 cm back to 9 cm toward the ball | same | 1.8 | How far your hips have moved toward the ball at impact. |
 | Posture kept to impact | Side | 12° of bend added to 13° of bend lost | same | 3 | How your forward bend changes between address and impact. |
 | Head height at impact | Side | 17 cm down to 4 cm up | same | 2.5 | How much your head has risen or dropped at impact. |
 | Hands coming down | Side | 15 cm closer in to 13 cm further out | same | 3.5 | Your hand path coming down, compared with going up. |

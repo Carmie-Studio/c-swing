@@ -14,7 +14,9 @@ MediaPipe smooths live video, which makes fast hands lag behind. We switch that 
 
 ## 2. Measuring
 
-Your height is the ruler. Leg plus trunk length is close to 77.9 percent of body height, so centimeters come from your own picture, not from a guess about the distance to the phone. A hand held phone drifts, so every move is measured against your planted feet.
+Your height is the ruler. Leg plus trunk length is close to 77.9 percent of body height, so centimeters come from your own picture, not from a guess about the distance to the phone.
+
+A hand held phone drifts, so every move is measured against your planted feet. Now and then the body model takes one leg for the other in a few pictures. From the front the app sees that and puts it right, and from every angle it leaves out a picture in which a planted foot seems to jump. From the side the trail leg hides the lead foot, so at impact the trail foot counts, and only its toe for the height, because the heel is already on the way up.
 
 One phone is good at some things and bad at others. That is why every number carries a "how sure" value, which drops when the phone is off its spot, when there are few pictures in the downswing, or when a joint is hidden.
 
@@ -47,7 +49,7 @@ On 360 simulated swings with known values, filmed at 30, 60 and 120 pictures a s
 | Moment of the top | 16 ms | 26 ms |
 | Hip slide going back | 0.7 cm | 1.3 cm |
 | Hip shift at impact | 0.9 cm | 1.8 cm |
-| Hips toward the ball | 0.8 cm | 1.8 cm |
+| Hips toward the ball | 1.0 cm | 2.2 cm |
 | Lean from address to the top | 0.8° | 1.6° |
 | Forward bend at address | 0.7° | 1.6° |
 | Knee bend at address | 0.8° | 1.9° |

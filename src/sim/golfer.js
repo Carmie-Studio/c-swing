@@ -262,6 +262,10 @@ export function noiseSource(seed = 1) {
 export function filmSwing(swing, view, { fps = 60, noisePx = 0, noiseM = 0, seed = 7, camera: cameraOptions = {}, from = 0, to = swing.duration } = {}) {
   const cam = camera(view, { handed: swing.params.handed, ...cameraOptions });
   const g = noiseSource(seed);
+  // From the side the far foot is behind the other leg, and a real body model sees it badly.
+  const depth = (side) => cam.project(swing.pose(from).joints[LM[side + 'Ankle']]).depth;
+  const far = depth('left') > depth('right') ? 'left' : 'right';
+  const hidden = view === 'down_the_line' ? ['Ankle', 'Heel', 'Foot'].map((part) => LM[far + part]) : [];
   const frames = [];
   const count = Math.floor((to - from) * fps + 1e-6);
   for (let i = 0; i <= count; i++) {
@@ -270,7 +274,7 @@ export function filmSwing(swing, view, { fps = 60, noisePx = 0, noiseM = 0, seed
     const hip = scale(add(joints[LM.leftHip], joints[LM.rightHip]), 0.5);
     frames.push({
       t: i / fps,
-      image: joints.map((q) => { const s = cam.project(q); return { x: s.x + g() * noisePx, y: s.y + g() * noisePx, z: s.z, v: 0.98 }; }),
+      image: joints.map((q, i) => { const s = cam.project(q); return { x: s.x + g() * noisePx, y: s.y + g() * noisePx, z: s.z, v: hidden.includes(i) ? 0.7 : 0.98 }; }),
       world: joints.map((q) => { const s = cam.toCameraAxes(sub(q, hip)); return { x: s.x + g() * noiseM, y: s.y + g() * noiseM, z: s.z + g() * noiseM * 1.8, v: 0.98 }; }),
     });
   }
