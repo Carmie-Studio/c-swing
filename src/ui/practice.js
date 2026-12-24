@@ -2,7 +2,9 @@
 
 import { h, group, row } from './dom.js';
 import { sheet } from './sheet.js';
-import { cueCard } from './parts.js';
+import { cueCard, lower } from './parts.js';
+import { ROOTS } from '../coach/causes.js';
+import { faultById } from '../coach/faults.js';
 import { emptyScene } from './scene.js';
 import { sidesIn } from '../coach/metrics.js';
 import { SAFETY, SPACE } from '../coach/body.js';
@@ -24,9 +26,9 @@ export function practicePage({ focus, profile, body, swings, clean, on }) {
       h('button.main.big', { type: 'button', onclick: on.latest }, 'Open my latest swing'),
       group(row('Feeling better?', 'Tell the app', on.about), row('Stop working on this', null, on.stop, 'warn')));
   }
-  const T = (s) => sidesIn(s, focus.handed), { index, round } = nextUp(focus.done), plan = planFor(focus.fault, body, round), session = plan.sessions[index];
+  const T = (s) => sidesIn(s, focus.handed), { index, round } = nextUp(focus.done), plan = planFor(focus.fault, body, round, focus.root), session = plan.sessions[index];
   const progress = progressOf(focus, swings.filter((s) => !s.sample), body), fixed = progress.state === 'fixed', ticks = new Set(focus.ticks ?? []);
-  const cue = cueCard(focus.fault, focus);
+  const cue = cueCard(plan.fault.id, focus);
 
   // The first time the safety lines are a step of their own, later they wait behind a row.
   const rules = (list) => h('ul.dots', [SPACE, ...list].map((s) => h('li', s)));
@@ -52,6 +54,7 @@ export function practicePage({ focus, profile, body, swings, clean, on }) {
   return {
     el: h('div.practice',
       h('h1', 'Practice'),
+      ROOTS[focus.root] && h('p', T(faultById(focus.fault).title), '. ', h('strong', 'Because:'), ` ${T(lower(ROOTS[focus.root].name))}.`),
       cue.el,
       fixed && progressLine(progress, focus, { units: profile.units, handed: focus.handed }),
       fixed ? h('button.main.big', { type: 'button', onclick: on.finish }, 'Choose the next fix') : h('section.session',

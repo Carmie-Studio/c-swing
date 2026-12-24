@@ -2,6 +2,7 @@
 // to know it worked. Why it is built like this: docs/research.md, "How people learn".
 
 import { faultById, drillFor } from './faults.js';
+import { targetOf } from './causes.js';
 import { drillLevel, exerciseFor, adaptationFor, checksFor, CHECKS, SPACE } from './body.js';
 
 const SPEED = ['half speed', 'three quarter speed', 'full speed'];
@@ -9,10 +10,11 @@ const SPEED = ['half speed', 'three quarter speed', 'full speed'];
 /**
  * @param faultId  the fault to work on
  * @param body     { active, sore, checks, build }
+ * @param root     why it happens, when we know: then the drill, the thought and the exercise go there
  * @param round    how many weeks (sets of three sessions) are already done
  */
-export function planFor(faultId, body = {}, round = 0) {
-  const fault = faultById(faultId), level = drillLevel(fault, body);
+export function planFor(faultId, body = {}, round = 0, root = null) {
+  const fault = faultById(targetOf(faultId, root, body)), level = drillLevel(fault, body);
   const home = drillFor(fault, level, body.sore, 'home'), range = drillFor(fault, level, body.sore, 'range');
 
   // Speed is the main load of a swing, so nobody with a sore spot is pushed up by the calendar.
@@ -48,12 +50,12 @@ export function planFor(faultId, body = {}, round = 0) {
         { id: 'film', name: 'Film three swings', dose: '3 short clips, one swing each', how: 'Same spot, same club, same height as last time. Then import them here, one after the other.', film: true }],
     },
   ].map((s) => ({ ...s, items: s.items.filter(Boolean) }));
-  return { fault, level, drill: range ?? home, moves, adapt: adaptationFor(faultId, body), sessions, round, speed };
+  return { fault, level, drill: range ?? home, moves, adapt: adaptationFor(fault.id, body), sessions, round, speed };
 }
 
 /** The drill a golfer meets first: at home if there is one for home, else at the range. */
-export function firstDrill(faultId, body = {}) {
-  const fault = faultById(faultId), level = drillLevel(fault, body);
+export function firstDrill(faultId, body = {}, root = null) {
+  const fault = faultById(targetOf(faultId, root, body)), level = drillLevel(fault, body);
   return drillFor(fault, level, body.sore, 'home') ?? drillFor(fault, level, body.sore, 'range') ?? drillFor(fault, level, body.sore);
 }
 

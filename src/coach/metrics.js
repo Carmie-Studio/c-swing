@@ -28,6 +28,16 @@ export const METRICS = {
   throughArm: { name: '{Lead} arm after impact', unit: 'deg', limit: 'top', plus: 'bent', ok: [0, 40], far: [-20, 82], wobble: 7, what: 'How bent your {lead} arm is just after the ball is gone.' },
   finishOver: { name: 'Weight at the finish', unit: 'share', ok: [-0.45, 0.35], far: [-1, 0.9], wobble: 0.1, what: 'Where your hips are over your feet when you finish.' },
 
+  trailKneeOut: { name: '{Trail} knee going back', unit: 'cm', plus: 'away from the target', minus: 'toward the target', ok: [-9, 5], far: [-20, 13], wobble: 1.8, what: 'How far your {trail} knee moves sideways by the top.' },
+  leadKneeIn: { name: '{Lead} knee going back', unit: 'cm', soft: true, plus: 'away from the target', minus: 'toward the target', ok: [-7, 16.5], far: [-17, 34], wobble: 3, what: 'How far your {lead} knee moves toward the other one by the top.' },
+  leadKneeOut: { name: '{Lead} knee at impact', unit: 'cm', plus: 'toward the target', minus: 'away from the target', ok: [-5, 10], far: [-15, 22], wobble: 2, what: 'How far your {lead} knee has moved toward the target when you hit the ball.' },
+  hitLean: { name: 'Lean at impact', unit: 'deg', plus: 'away from the target', minus: 'toward the target', ok: [0, 20], far: [-13, 35], wobble: 3, what: 'How much more your upper body leans back at impact than at address.' },
+  trailArmTop: { name: '{Trail} arm at the top', unit: 'deg', limit: 'top', soft: true, plus: 'bent', ok: [0, 113], far: [-20, 150], wobble: 10, what: 'How much your {trail} elbow bends at the top. Up to a right angle keeps the swing wide.' },
+  armTop: { name: '{Lead} arm height at the top', unit: 'deg', limit: 'top', soft: true, plus: 'above level', minus: 'below level', ok: [0, 70], far: [-30, 94], wobble: 6, what: 'How far your {lead} arm points up at the top.' },
+  hipStart: { name: 'Hips start down', unit: 'start', limit: 'top', ok: [-1, 0.5], far: [-2, 0.95], wobble: 0.12, what: 'When your hips start toward the target, compared with your hands. Good players let the hips go first.' },
+  finishLean: { name: 'Lean at the finish', unit: 'deg', plus: 'away from the target', minus: 'toward the target', ok: [-14, 16], far: [-32, 32], wobble: 4, what: 'How far your upper body leans back when you hold the finish.' },
+  finishTurn: { name: 'Chest at the finish', unit: 'facing', limit: 'top', ok: [-1.4, 0.64], far: [-2.6, 1.15], wobble: 0.12, what: 'Whether your chest has turned to face the target.' },
+
   // down the line
   bend: { name: 'Forward bend at address', unit: 'deg', byClub: { iron: { ok: [24, 43], far: [9, 60] }, driver: { ok: [21, 40], far: [6, 57] } }, wobble: 2, what: 'How far you tip forward from the hips before you swing. 0 is standing straight.' },
   knee: { name: 'Knee bend at address', unit: 'deg', ok: [11, 34], far: [-4, 58], wobble: 3, what: 'How bent your knees are before you swing. 0 is a straight leg.' },
@@ -37,8 +47,19 @@ export const METRICS = {
   bendLoss: { name: 'Posture kept to impact', unit: 'deg', plus: 'of bend lost', minus: 'of bend added', ok: [-12, 13], far: [-30, 30], wobble: 3, what: 'How your forward bend changes between address and impact.' },
   headRise: { name: 'Head height at impact', unit: 'cm', soft: true, plus: 'up', minus: 'down', ok: [-17, 4], far: [-34, 15], wobble: 2.5, what: 'How much your head has risen or dropped at impact.' },
   handsOut: { name: 'Hands coming down', unit: 'cm', plus: 'further out', minus: 'closer in', ok: [-15, 13], far: [-40, 32], wobble: 3.5, what: 'Your hand path coming down, compared with going up.' },
+  balance: { name: 'Balance at address', unit: 'foot', ok: [0.2, 0.86], far: [-0.35, 1.4], wobble: 0.08, what: 'Where the weight of your body is over your feet before you swing. 0 is the heel, 100 the toes.' },
+  handsIn: { name: 'Hands going back', unit: 'cm', plus: 'further out', minus: 'further in', ok: [-17, 14], far: [-36, 30], wobble: 3, what: 'Where your hands are at hip height going back, compared with address.' },
+  hipDepth: { name: '{Trail} hip going back', unit: 'cm', plus: 'behind you', minus: 'toward the ball', ok: [2, 18], far: [-5, 30], wobble: 1.6, what: 'How far your {trail} hip moves away from the ball by the top. This is the room you need on the way down.' },
+  thrustTop: { name: 'Hips toward the ball at the top', unit: 'cm', plus: 'toward the ball', minus: 'back', ok: [-10, 6.5], far: [-24, 16], wobble: 1.6, what: 'How far your hips have already moved toward the ball at the top.' },
+  headIn: { name: 'Head toward the ball at the top', unit: 'cm', plus: 'toward the ball', minus: 'back', ok: [-13, 5.5], far: [-28, 16], wobble: 1.8, what: 'How far your head tips toward the ball by the top.' },
+  bendTop: { name: 'Posture kept to the top', unit: 'deg', plus: 'of bend lost', minus: 'of bend added', ok: [-12, 11], far: [-28, 28], wobble: 3, what: 'How your forward bend changes between address and the top.' },
+  trailKneeTop: { name: '{Trail} knee at the top', unit: 'deg', plus: 'straighter', minus: 'more bent', ok: [-12, 21], far: [-30, 42], wobble: 3, what: 'How the bend of your {trail} knee changes by the top. A little straighter is normal.' },
+  elbowFly: { name: '{Trail} elbow at the top', unit: 'deg', limit: 'top', soft: true, plus: 'away from your side', ok: [0, 88], far: [-20, 126], wobble: 7, what: 'How far your {trail} upper arm lifts away from your body.' },
+  heelUp: { name: '{Trail} heel at impact', unit: 'cm', plus: 'off the ground', minus: 'lower', ok: [-4, 9], far: [-12, 20], wobble: 1.8, what: 'How high your {trail} heel is when you hit the ball.' },
   handsPlane: { name: 'Hand height at the top', unit: 'deg', ok: [-90, 90], far: [-180, 180], wobble: 6, what: 'How high your hands are at the top. Low is a flat swing, high is an upright one. Both can work.', info: true },
 };
+
+const EASED = { shoulderTurn: 12, hipTurn: 8, hipDepth: 1.5 };
 
 /** The range for one number in this view, with this club, for this body. */
 export function bandOf(id, { view, club = 'iron', body = {} } = {}) {
@@ -46,8 +67,8 @@ export function bandOf(id, { view, club = 'iron', body = {} } = {}) {
   const band = { ok: [...own.ok], far: [...own.far] };
   // A stiff or sore golfer should not be told to make a tour player's turn.
   const stiff = body.checks?.turn === 'no' || body.checks?.hips === 'no' || body.sore === 'back' || body.sore === 'hip' || body.active === 'sit';
-  if (stiff && (id === 'shoulderTurn' || id === 'hipTurn')) {
-    band.ok[0] -= id === 'shoulderTurn' ? 12 : 8;
+  if (stiff && EASED[id]) {
+    band.ok[0] -= EASED[id];
     band.eased = true;
   }
   return band;
@@ -59,6 +80,9 @@ export function strayOf(value, { ok, far }) {
   if (value < ok[0]) return -Math.min(1, (ok[0] - value) / (ok[0] - far[0]));
   return 0;
 }
+
+/** Numbers that a golfer reads as words, like "On your toes". */
+export const worded = (id) => ['share', 'foot', 'start', 'facing'].includes(METRICS[id].unit);
 
 const fixed = (v, d = 0) => { const s = v.toFixed(d); return Number(s) === 0 ? '0' : s; };
 
@@ -76,6 +100,9 @@ export function size(id, value, units = 'metric') {
 /** A number as a golfer would say it: "11 cm away from the target". */
 export function show(id, value, { units = 'metric' } = {}) {
   const m = METRICS[id];
+  if (m.unit === 'foot') return value < m.ok[0] ? 'On your heels' : value > m.ok[1] ? 'On your toes' : 'Over the middle of your feet';
+  if (m.unit === 'start') return value <= 0.12 ? 'Before your hands' : value <= m.ok[1] ? 'Together with your hands' : 'After your hands';
+  if (m.unit === 'facing') return value <= 0.45 ? 'Facing the target' : value <= m.ok[1] ? 'Nearly facing the target' : 'Stopped before the target';
   if (id === 'finishOver') return value <= m.ok[1] ? 'On your {lead} foot' : value <= 0.7 ? 'Between your feet' : 'On your {trail} foot';
   if (!m.plus && !m.minus) return size(id, value, units);
   const text = size(id, Math.abs(value), units), way = value >= 0 ? m.plus : m.minus;
@@ -85,7 +112,8 @@ export function show(id, value, { units = 'metric' } = {}) {
 /** The fine range in words, from the side that matters: "up to 7 cm". */
 export function fine(id, { ok }, side = 0, units = 'metric') {
   const m = METRICS[id];
-  if (id === 'finishOver') return 'on your {lead} foot';
+  const word = { finishOver: 'on your {lead} foot', balance: 'over the middle of your feet', hipStart: 'before your hands or with them', finishTurn: 'facing the target' }[id];
+  if (word) return word;
   const at = (v) => (v < 0 && m.minus ? `${size(id, -v, units)} ${m.minus}` : size(id, v, units));
   if (side > 0) return `up to ${at(ok[1])}`;
   if (side < 0) return ok[0] <= 0 && m.minus ? `no more than ${at(ok[0])}` : `at least ${at(ok[0])}${m.minus && m.plus ? ` ${m.plus}` : ''}`;

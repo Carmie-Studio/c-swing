@@ -10,15 +10,7 @@
 
 import { LM } from '../engine/landmarks.js';
 import { RAD, clamp } from '../engine/geometry.js';
-
-const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
-const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
-const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
-const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-const len = (a) => Math.hypot(a.x, a.y, a.z);
-const unit = (a) => scale(a, 1 / (len(a) || 1));
-const V = (x, y, z) => ({ x, y, z });
+import { V, add, sub, mul as scale, dot, cross, len, unit } from './shapes.js';
 
 /** Every knob, with the values of a tidy tour style iron swing. */
 export const GOOD_SWING = {
@@ -53,6 +45,23 @@ export const GOOD_SWING = {
   finishShift: 0.19,   // pelvis over the lead foot at the finish, metres
   finishTilt: 4,
   wobble: 0,           // loss of balance while holding the finish, metres
+  // where faults begin
+  toes: 0,             // body over the toes (plus) or the heels (minus) at address, metres
+  reach: 0,            // hands further from the body (plus) or closer (minus) at address
+  thrustTop: 0,        // pelvis already moved toward the ball at the top, metres
+  tipIn: 0,            // whole upper body tips toward the ball by the top, metres
+  trailKneeOut: 0,     // trail knee outside its foot at the top, metres
+  leadKneeIn: 0,       // lead knee diving in at the top
+  leadKneeOut: 0,      // lead knee past its foot at impact
+  kneeStraight: 0,     // 1 is a trail leg that locks at the top
+  kneeSit: 0,          // 1 is a trail leg that sits down at the top
+  hipLate: 0,          // 1 is hips that wait for the arms
+  handsBehind: 0,      // hands that do not get ahead of the ball, metres
+  handsIn: 0,          // hands taken inside early (plus) or pushed outside (minus)
+  elbowFly: 0,         // 1 is a trail elbow that points behind the golfer at the top
+  armsHigh: 0,         // 1 is a backswing that runs on after the body has stopped
+  heelUp: 0,           // extra height of the trail heel at impact, metres
+  finishTurn: 96,      // chest turned to the target at the finish, degrees
 };
 
 /** Smooth curve through key values that never overshoots (Fritsch Carlson). */
@@ -114,28 +123,29 @@ export function simulateSwing(options = {}) {
   const drop = Math.hypot(halfStance - B.hip, hipBack);
   const hipY = B.ankle + Math.sqrt(Math.max(0.01, legLen * legLen - drop * drop));
 
-  const px = key(0, 0, -p.sway * 0.45, -p.sway * 0.85, -p.sway, p.shift * 0.55, p.shift, p.shift + 0.02, p.finishShift * 0.8, p.finishShift, p.finishShift);
-  const pz = key(0, 0, 0, 0.002, 0, p.thrust * 0.45, p.thrust, p.thrust * 1.05, p.thrust * 0.8 + 0.01, 0.03, 0.03);
+  const px = key(0, 0, -p.sway * 0.45, -p.sway * 0.85, -p.sway, p.shift * 0.55 * (1 - p.hipLate) - p.sway * 0.8 * p.hipLate, p.shift, p.shift + 0.02, p.finishShift * 0.8, p.finishShift, p.finishShift);
+  const pz = key(0, 0, p.thrustTop * 0.3, 0.002 + p.thrustTop * 0.7, p.thrustTop, p.thrust * 0.45, p.thrust, p.thrust * 1.05, p.thrust * 0.8 + 0.01, 0.03, 0.03);
   const rise = Math.max(0, p.thrust) * 0.5;
-  const py = key(0, 0, -0.002, -0.014, -0.022, -0.02, 0.006 + rise, 0.02 + rise, 0.035 + rise, 0.045, 0.045);
-  const hipYaw = key(0, 0, -p.hipTurn * 0.25, -p.hipTurn * 0.72, -p.hipTurn, -p.hipTurn * 0.1, p.hipOpen, p.hipOpen + 14, 78, 92, 92);
-  const chestYaw = key(0, 0, -p.shoulderTurn * 0.34, -p.shoulderTurn * 0.76, -p.shoulderTurn, -p.shoulderTurn * 0.5, p.chestOpen, p.chestOpen + 26, 92, 118, 118);
+  const top = 0.05 * p.kneeStraight - 0.085 * p.kneeSit, py = key(0, 0, -0.002 + top * 0.3, -0.014 + top * 0.8, -0.022 + top, -0.02 + top * 0.5, 0.006 + rise, 0.02 + rise, 0.035 + rise, 0.045, 0.045);
+  const hipYaw = key(0, 0, -p.hipTurn * 0.25, -p.hipTurn * 0.72, -p.hipTurn, -p.hipTurn * 0.1, p.hipOpen, p.hipOpen + 14, 74, 84, 84);
+  const chestYaw = key(0, 0, -p.shoulderTurn * 0.34, -p.shoulderTurn * 0.76, -p.shoulderTurn, -p.shoulderTurn * 0.5, p.chestOpen, p.chestOpen + 26, p.finishTurn * 0.85, p.finishTurn, p.finishTurn);
   const bend = key(p.bend, p.bend, p.bend, (p.bend + p.topBend) / 2, p.topBend, (p.topBend + p.impactBend) / 2, p.impactBend, p.impactBend * 0.85, 14, 2, 2);
   const tilt = key(p.addressTilt, p.addressTilt, p.addressTilt, (p.addressTilt + p.topTilt) / 2, p.topTilt, (p.topTilt + p.impactTilt) / 2, p.impactTilt, p.impactTilt + 3, p.finishTilt + 4, p.finishTilt, p.finishTilt);
   const leadElbow = key(6, 6, 5, 6, p.topElbow, (p.topElbow + p.impactElbow) / 2, p.impactElbow, p.throughElbow, 70, 112, 112);
   // A folding lead arm sticks its elbow out toward the target (the chicken wing).
   const wing = key(0, 0, 0, 0, 0, 0, 0.3, 1, 0.5, 0, 0), winged = clamp((p.throughElbow - 25) / 25, 0, 1);
   const headYaw = key(0, 0, -4, -10, -16, -10, -4, 6, 50, 84, 84);
-  const trailLift = key(0, 0, 0, 0, 0, 0.006, 0.028, 0.055, 0.1, 0.14, 0.14);
+  const trailLift = key(0, 0, 0, 0, 0, 0.006 + p.heelUp * 0.5, 0.028 + p.heelUp, 0.055, 0.1, 0.14, 0.14);
+  const tip = key(0, 0, p.tipIn * 0.3, p.tipIn * 0.7, p.tipIn, p.tipIn, p.tipIn * 0.6, 0, 0, 0, 0), kneeOut = key(0, 0, p.trailKneeOut * 0.3, p.trailKneeOut * 0.8, p.trailKneeOut, p.trailKneeOut * 0.4, 0, 0, 0, 0, 0), fly = key(0, 0, 0, 0.6, 1, 0.5, 0, 0, 0, 0, 0);
   const kneeIn = key(0, 0, 0, 0.004, 0.006, 0.03, 0.06, 0.09, 0.15, 0.2, 0.2);
 
   // Direction from the lead shoulder to the hands
   const ott = p.overTheTop;
-  const topDir = unit(V(-0.56, -0.2 + 0.78 * r, -0.56 * r));
+  const topDir = unit(V(-0.56 + 0.34 * p.armsHigh, -0.2 + 0.78 * r + 0.34 * p.armsHigh, -0.56 * r));
   const dirs = [
-    unit(V(-0.31, -0.93, 0.16)), unit(V(-0.31, -0.93, 0.16)), unit(V(-0.72, -0.68, 0.02)), unit(V(-0.97, -0.04, -0.16)),
-    topDir, unit(V(-0.96, -0.1, -0.14 + ott * 2.1)), unit(V(-0.2, -0.95, 0.24)),
-    unit(V(0.62, -0.72, 0.3)), unit(V(0.45, 0.1, 0.2)), unit(V(-0.12, 0.42, -0.55)), unit(V(-0.12, 0.42, -0.55)),
+    unit(V(-0.31, -0.93, 0.16 + p.reach)), unit(V(-0.31, -0.93, 0.16 + p.reach)), unit(V(-0.72, -0.68, 0.02 - p.handsIn * 3)), unit(V(-0.97, -0.04, -0.16)),
+    topDir, unit(V(-0.96, -0.1, -0.14 + ott * 2.1)), unit(V(-0.2 - p.handsBehind * 1.7, -0.95, 0.24)),
+    unit(V(0.62, -0.72, 0.3)), unit(V(0.45, 0.1, 0.2)), unit(V(0.1, 0.5, -0.36)), unit(V(0.1, 0.5, -0.36)),
   ];
   const hx = key(...dirs.map((d) => d.x)), hy = key(...dirs.map((d) => d.y)), hz = key(...dirs.map((d) => d.z));
 
@@ -143,15 +153,15 @@ export function simulateSwing(options = {}) {
   const club = [
     V(-0.02, -0.82, 0.57), V(-0.02, -0.82, 0.57), V(-0.97, -0.2, 0.05), V(-0.25, 0.93, -0.28),
     unit(V(0.93, -0.12 + (1 - r) * 0.9, -0.1)), V(-0.62, 0.74, -0.3), V(0.06, -0.82, 0.57),
-    V(0.9, -0.15, 0.4), V(0.2, 0.95, -0.2), V(-0.62, -0.35, -0.7), V(-0.62, -0.35, -0.7),
+    V(0.9, -0.15, 0.4), V(0.2, 0.95, -0.2), V(-0.86, -0.34, -0.38), V(-0.86, -0.34, -0.38),
   ].map(unit);
   const cx = key(...club.map((d) => d.x)), cy = key(...club.map((d) => d.y)), cz = key(...club.map((d) => d.z));
 
   function pose(t) {
     const shake = t > tFin - 0.1 && p.wobble ? p.wobble * Math.sin((t - tFin + 0.1) * 7) : 0;
-    const P = V(px(t) + shake, hipY + py(t), hipBack + pz(t));
+    const P = V(px(t) + shake, hipY + py(t), hipBack + p.toes + pz(t));
     const spine = unit(V(-Math.tan(tilt(t) * RAD), 1, Math.tan(bend(t) * RAD)));
-    const S = add(P, spine, B.trunk);
+    const S = add(add(P, spine, B.trunk), V(0, 0, 1), tip(t));
     const turned = (axis, yaw) => {
       const across = unit(sub(V(1, 0, 0), scale(axis, axis.x)));
       const front = cross(across, axis); // points out of the chest
@@ -168,14 +178,14 @@ export function simulateSwing(options = {}) {
     const lAnk = V(halfStance, B.ankle, 0);
     const lift = trailLift(t);
     const rAnk = V(-halfStance + lift * 0.55, B.ankle + lift, lift * 0.6);
-    const lKnee = joint(lHip, lAnk, B.thigh, B.shank, V(0.12, 0, 1));
-    const rKnee = joint(rHip, rAnk, B.thigh, B.shank, V(-0.12 + kneeIn(t) * 6, 0, 1));
+    const lKnee = joint(lHip, lAnk, B.thigh, B.shank, V(0.12 - 4 * p.leadKneeIn * fly(t) + 6 * p.leadKneeOut * (t > tTop ? 1 - fly(t) : 0) * (t < tHit + 0.3 ? 1 : 0), 0, 1));
+    const rKnee = joint(rHip, rAnk, B.thigh, B.shank, V(-0.12 + kneeIn(t) * 6 - kneeOut(t) * 14, 0, 1));
 
     const hands = add(lSho, unit(V(hx(t), hy(t), hz(t))), reach(B.upperArm, B.forearm, leadElbow(t)));
     const w = winged * wing(t), tucked = t > tHit ? V(0.5, -0.6, -0.5) : V(0.15, -0.7, 0.35);
     const out = add(scale(tucked, 1 - w), V(0.6, 0.75, 0.15), w);
     const lElb = joint(lSho, hands, B.upperArm, B.forearm, out);
-    const rElb = joint(rSho, hands, B.upperArm, B.forearm, V(-0.25, -0.95, -0.1));
+    const rElb = joint(rSho, hands, B.upperArm, B.forearm, V(-0.25, -0.95 + 1.5 * p.elbowFly * fly(t), -0.1 - 1.4 * p.elbowFly * fly(t)));
 
     const head = add(S, unit(V(spine.x * 0.6, spine.y, spine.z * 0.92)), 0.125 * H);
     const face = turned(unit(V(0, 1, Math.tan(bend(t) * 0.75 * RAD))), headYaw(t));
@@ -239,7 +249,7 @@ export function camera(view, { width = 720, height = 1280, distance = 4.2, tall 
     return { x: width / 2 + (f * dot(d, right)) / z, y: height / 2 - (f * dot(d, up)) / z, z: (z - distance) * (f / distance), depth: z };
   };
   const toCameraAxes = (q) => ({ x: dot(q, right), y: -dot(q, up), z: dot(q, fwd) });
-  return { width, height, project, toCameraAxes };
+  return { width, height, project, toCameraAxes, eye, right, up, fwd, f, distance };
 }
 
 /** Repeatable noise so tests never flicker. */

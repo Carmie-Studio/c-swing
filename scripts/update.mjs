@@ -1,12 +1,14 @@
 // Run this after changing anything the app loads: npm run update
 //
 //   docs/ranges.md  is written from the code, so the page never disagrees with the app
+//   docs/causes.md  the same for the reasons behind every fault, with what we read (docs/causes-sources.json)
 //   sw.js           gets a new stamp, so visitors receive the new files, all at once
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { METRICS, bandOf, fine, sidesIn } from '../src/coach/metrics.js';
 import { FAULTS } from '../src/coach/faults.js';
+import { CAUSES, ROOTS } from '../src/coach/causes.js';
 
 const VIEW = { face_on: 'Front', down_the_line: 'Side', both: 'Both' };
 const words = (text) => sidesIn(text).replaceAll('|', '/');
@@ -46,6 +48,35 @@ Signs marked "supports" make a fault stronger but never raise it alone.
 `;
 }
 
+export function causesPage() {
+  const sources = JSON.parse(readFileSync(new URL('docs/causes-sources.json', root), 'utf8')), host = (u) => new URL(u).hostname.replace(/^www\./, '');
+  const unit = (id, v) => ({ cm: `${v} cm`, deg: `${v}°`, foot: `${Math.round(v * 100)} (0 is the heel, 100 the toes)`, shoulders: `${v} shoulder widths`, start: `${Math.round(v * 100)} percent of the way down`, share: `${Math.round(v * 100)} percent of the stance away from the lead foot`, facing: `${Math.round(v * 100)} percent of the width at address` }[METRICS[id].unit] ?? v);
+  const proof = (p) => (p ? Object.entries(p).map(([id, [low, high]]) => `${words(METRICS[id].name)} ${high === Infinity ? `above ${unit(id, low)}` : `below ${unit(id, high)}`}`).join(' or ') : 'the test');
+  const part = (f) => `### ${words(f.name)}
+
+${CAUSES[f.id].map(([id, p, ...steps]) => `* **${words(ROOTS[id].name)}.** ${words(steps.join(' '))} *Told by: ${proof(p)}.*`).join('\n')}
+
+Read: ${sources[f.id].map((u) => `[${host(u)}](${u})`).join(', ')}
+`;
+  return `# Why it happens
+
+This page is written by \`scripts/update.mjs\` from the code. Do not edit it by hand.
+
+Everybody can tell you that you have early extension. What helps is the reason, and the reason lies earlier: in the setup, in the backswing or in the body. The fault itself is mostly the rescue that follows. So C-swing looks for the reason in the same video, says how it knows, and sends the drill there.
+
+**How sure is that?** These chains are what good teachers say, in our own words. Some are backed by measured differences between good and weaker golfers. No study we read proves that one reason causes one fault, and teachers disagree about several of them. That is why the app says "seen in your swing" only when a number of that swing speaks for it, says "often" when it does not know, gives a short test for every reason, and drops a reason that the video speaks against. The limits below are our own estimates for one phone camera.
+
+There are ${FAULTS.length} faults, ${Object.keys(ROOTS).length} reasons and ${Object.values(CAUSES).flat().length} ways from one to the other. All words are for a right handed golfer. A number inside its range only points toward a reason, one outside its range counts as seen.
+
+${FAULTS.map(part).join('\n')}
+## The tests
+
+| Reason | Test it |
+| --- | --- |
+${Object.values(ROOTS).map((r) => `| ${words(r.name)} | ${words(r.test)} |`).join('\n')}
+`;
+}
+
 const root = new URL('../', import.meta.url);
 
 /** The list of files in sw.js and a short fingerprint of what is in them. */
@@ -63,6 +94,7 @@ export function shellStamp() {
 
 if (process.argv[1]?.endsWith('update.mjs')) {
   writeFileSync(new URL('docs/ranges.md', root), rangesPage());
+  writeFileSync(new URL('docs/causes.md', root), causesPage());
   const path = new URL('sw.js', root), { stamp } = shellStamp();
   writeFileSync(path, readFileSync(path, 'utf8').replace(/'c-swing-[0-9a-f]{10}'/, `'c-swing-${stamp}'`));
   console.log(`docs/ranges.md written, sw.js stamped ${stamp}`);

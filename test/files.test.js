@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { rangesPage, shellStamp } from '../scripts/update.mjs';
+import { causesPage, rangesPage, shellStamp } from '../scripts/update.mjs';
+import { DAY, NIGHT } from '../src/sim/draw.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -31,7 +32,10 @@ test('nothing on the page can talk to anyone but the model server', () => {
   assert.match(policy, /connect-src 'self' https:\/\/storage\.googleapis\.com\/mediapipe-models\/;/);
   assert.ok(!policy.includes('unsafe-inline') && !policy.includes("'unsafe-eval'"));
   const hosts = walk('src/').flatMap((f) => [...read(f).matchAll(/https?:\/\/([^/'"`\s]+)/g)].map((m) => m[1]));
-  assert.deepEqual([...new Set(hosts)].filter((h) => !['storage.googleapis.com', 'www.w3.org'].includes(h)), []);
+  assert.deepEqual([...new Set(hosts)].filter((h) => !['storage.googleapis.com', 'www.w3.org'].includes(h)), ['www.youtube.com']);
+  // Those are links that a golfer taps, never something the page loads.
+  assert.ok(!policy.includes('youtube') && walk('src/').filter((f) => read(f).includes('youtube.com')).join() === 'src/coach/watch.js');
+  assert.match(read('src/ui/report.js'), /href: v\.url, target: '_blank', rel: 'noopener noreferrer'/);
 });
 
 test('visitors get the new files: the stamp in sw.js fits what is in them', () => {
@@ -43,6 +47,12 @@ test('visitors get the new files: the stamp in sw.js fits what is in them', () =
 test('no long dashes in anything people read', () => {
   const files = ['index.html', 'manifest.webmanifest', ...walk('src/'), ...['README.md', 'CONTRIBUTING.md', 'THIRD_PARTY_NOTICES.md'].filter((f) => existsSync(new URL(f, root))), ...(existsSync(new URL('docs/', root)) ? walk('docs/').filter((f) => f.endsWith('.md')) : [])];
   for (const file of files) assert.ok(!/[\u2012-\u2015]/.test(read(file)), file);
+});
+
+test('the first page is one picture: its grass and its sky have the colors of the drawing', () => {
+  const css = read('styles.css'), page = read('index.html');
+  assert.deepEqual([...css.matchAll(/--grass: (#[0-9a-f]{6})/g)].map((m) => m[1]), [DAY.grass, NIGHT.grass]);
+  assert.deepEqual([...page.matchAll(/theme-color" content="(#[0-9a-f]{6})"/g)].map((m) => m[1]), [DAY.sky, NIGHT.sky]);
 });
 
 test('every imported name is exported by that file', () => {
@@ -60,11 +70,13 @@ test('every imported name is exported by that file', () => {
 
 test('the page stays light', () => {
   const size = [...walk('src/'), 'index.html', 'styles.css'].reduce((s, f) => s + statSync(new URL(f, root)).size, 0);
-  assert.ok(size < 360000, `${size} bytes of code before the body model`);
+  // More than a quarter of it is coaching text: 46 faults, their causes, tests and drills. Zipped it is about a third.
+  assert.ok(size < 520000, `${size} bytes of code before the body model`);
 });
 
 test('docs/ranges.md matches the code', () => {
   assert.equal(read('docs/ranges.md').replaceAll('\r\n', '\n'), rangesPage(), 'run: npm run update');
+  assert.equal(read('docs/causes.md').replaceAll('\r\n', '\n'), causesPage(), 'run: npm run update');
 });
 
 test('the whole app can be read by a browser: no typing error, no missing name', () => {

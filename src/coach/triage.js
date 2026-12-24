@@ -17,7 +17,8 @@ const FLAG = 0.06, NEXT = 0.13, FIRST = 0.27;
 export const sureness = (sure) => (sure >= 0.66 ? 'clear' : sure >= 0.42 ? 'likely' : 'maybe');
 
 /** A sore body turns less for a reason, so nobody with a sore back is told to turn more, now or in a running plan. */
-export const mustRest = (faultId, { sore } = {}) => faultId === 'shortTurn' && ['back', 'hip', 'shoulder', 'several'].includes(sore);
+const REST = { shortTurn: ['back', 'hip', 'shoulder', 'several'], hipsStuck: ['back', 'hip', 'shoulder', 'several'], legSits: ['back', 'hip', 'several'] };
+export const mustRest = (faultId, { sore } = {}) => REST[faultId]?.includes(sore) ?? false;
 
 /** Every fault that shows in this swing, unranked. */
 export function spot(read, { club = 'iron', body = {} } = {}) {
@@ -62,7 +63,14 @@ export function triage(read, { club = 'iron', miss = null, body = {}, focus = nu
   // that shows more.
   const [hips, tall] = ['earlyExtension', 'posture'].map((id) => found.find((f) => f.id === id));
   if (hips && tall) has.delete(hips.proof[0].stray >= 0.35 * tall.proof[0].stray ? 'posture' : 'earlyExtension');
-  if (mustRest('shortTurn', body)) has.delete('shortTurn');
+  for (const id of [...has]) if (mustRest(id, body)) has.delete(id);
+  const size = (id) => { const f = found.find((q) => q.id === id); return f.proof[0].stray * f.proof[0].sure * faultById(id).weight; };
+  // Too far back or too far forward at the ball: when the hips did their part, it is the chest.
+  for (const [whole, chest] of [['hangBack', 'tipBack'], ['lunge', 'onTop']]) if (has.has(whole) && has.has(chest)) has.delete(found.find((f) => f.id === whole).proof.some((p) => p.id === 'shift') && size(whole) >= 0.5 * size(chest) ? chest : whole);
+  // One move seen twice: a slide and the knee that goes with it, stuck hips and hips that swing in. Keep the first, unless the other one shows far more.
+  for (const [a, b, least = 0.5] of [['hipsInTop', 'hipsStuck', 0.15], ['tipIn', 'hipsInTop'], ['sway', 'trailKneeOut'], ['armFold', 'trailArmFold'], ['riseBack', 'postureTop'], ['posture', 'postureTop'], ['lunge', 'legSlide'], ['lunge', 'tipBack'], ['setupTilt', 'tipBack'], ['crowded', 'handsOutside', 0.15], ['finish', 'shortFinish']]) {
+    if (has.has(a) && has.has(b)) has.delete(size(a) >= least * size(b) ? b : a);
+  }
   let list = found.filter((f) => has.has(f.id)).map((f) => {
     const fault = faultById(f.id);
     let score = f.stray * fault.weight * f.sure;

@@ -4,13 +4,15 @@
 import { METRICS } from './coach/metrics.js';
 import { MISSES, faultById } from './coach/faults.js';
 import { CHECKS } from './coach/body.js';
+import { COACHES } from './sim/goose.js';
+import { CAUSES } from './coach/causes.js';
 
 const KEY = 'c-swing', VERSION = 1;
 
 const imperial = /^en-(US|LR)$/i.test(globalThis.navigator?.language ?? ''); // where people know their height in feet
 
 const START = {
-  profile: { heightCm: 175, weightKg: null, compare: 'any', active: 'some', miss: 'none', sore: null, checks: {}, units: imperial ? 'imperial' : 'metric', club: 'iron', asked: false },
+  profile: { heightCm: 175, weightKg: null, compare: 'any', active: 'some', miss: 'none', sore: null, checks: {}, roots: {}, units: imperial ? 'imperial' : 'metric', club: 'iron', coach: 'white', asked: false },
   focus: null, // { fault, metric, view, club, since, done: [{ at }] }
   past: [], // earlier fixes: { fault, since, until }
 };
@@ -51,7 +53,9 @@ function soundProfile(p = {}) {
     sore: pick('sore', (v) => one(v, ['back', 'knee', 'hip', 'shoulder', 'elbow', 'several'])),
     units: pick('units', (v) => one(v, ['metric', 'imperial'])),
     club: pick('club', (v) => one(v, CLUBS)),
+    coach: pick('coach', (v) => Object.hasOwn(COACHES, v ?? '')),
     checks: Object.fromEntries(Object.entries(p?.checks ?? {}).filter(([id, v]) => Object.hasOwn(CHECKS, id) && one(v, ['yes', 'no']))),
+    roots: Object.fromEntries(Object.entries(p?.roots ?? {}).filter(([id, v]) => CAUSES[id]?.some(([root]) => root === v))),
     asked: p?.asked === true,
   };
 }

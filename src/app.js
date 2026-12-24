@@ -9,6 +9,8 @@ import { practicePage } from './ui/practice.js';
 import { progressPage } from './ui/progress.js';
 import { troublePage, momentsPage } from './ui/trouble.js';
 import { aboutSheet } from './ui/about.js';
+import { chooseRival, compareSheet } from './ui/compare.js';
+import { DAY, NIGHT } from './sim/draw.js';
 import { createStage } from './ui/stage.js';
 import { settings, keep, allSwings, putSwing, dropSwing, dropAll, exportAll, importAll } from './store.js';
 import { openVideo } from './video.js';
@@ -23,7 +25,8 @@ import { triage } from './coach/triage.js';
 const root = document.querySelector('main'), nav = [...document.querySelectorAll('nav a')];
 const { profile } = settings;
 
-let swings = []; // saved on this device, oldest first
+let swings = []; // saved on this device, oldest first. Those with `guest` are other golfers, only there to compare
+const own = () => swings.filter((s) => !s.guest);
 let open = null; // the swing on screen: { swing, live }, live while its video is open
 let screen = 'home'; // what the Swing tab shows: home, working, report, moments or trouble. Home is the latest swing, once there is one
 let page = null;
@@ -54,7 +57,7 @@ const tab = () => ({ '#practice': 'practice', '#progress': 'progress' }[location
 function settle() {
   const there = { working: job, report: open?.swing, moments: open?.swing && open.live, trouble: open?.reason };
   if (screen !== 'home' && !there[screen]) screen = job ? 'working' : open?.swing ? 'report' : open?.reason ? 'trouble' : 'home';
-  if (screen === 'home' && !job && swings.length) { open = { swing: swings[swings.length - 1], live: null }; screen = 'report'; }
+  if (screen === 'home' && !job && own().length) { open = { swing: own().at(-1), live: null }; screen = 'report'; }
 }
 
 function render(options) {
@@ -62,12 +65,14 @@ function render(options) {
   settle();
   const now = tab();
   for (const a of nav) a.getAttribute('href') === `#${now}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  document.body.dataset.page = now === 'swing' ? screen : now;
+  const name = document.body.dataset.page = now === 'swing' ? screen : now;
+  // The bar of the browser takes the color of the page: the sky on the first one.
+  document.querySelectorAll('meta[name=theme-color]').forEach((m, dark) => { m.content = name === 'home' ? [DAY, NIGHT][dark].sky : ['#edf1ec', '#10201a'][dark]; });
   document.title = { practice: 'Practice. C-swing', progress: 'Progress. C-swing' }[now] ?? (screen === 'report' ? 'Your swing. C-swing' : 'C-swing: a free golf swing coach');
-  const list = swings.map(fit), shared = { profile, body: body(), focus: settings.focus, swings: list };
+  const list = own().map(fit), shared = { profile, body: body(), focus: settings.focus, swings: list };
   const last = list.at(-1), clean = last && !triage(last, { club: last.club, miss: profile.miss, body: body() }).length;
   if (now === 'practice') return show(practicePage({ ...shared, clean, on: practiceDoes }), options);
-  if (now === 'progress') return show(progressPage({ ...shared, on: progressDoes }), options);
+  if (now === 'progress') return show(progressPage({ ...shared, stored: swings.length > 0, on: progressDoes }), options);
   if (screen === 'working') return show(job.page, options);
   if (screen === 'trouble') return show(troublePage({ ...open, handed: settings.focus?.handed ?? 'right', on: troubleDoes }), options);
   if (screen === 'moments') return show(setMoments(), options);
@@ -81,7 +86,7 @@ function stageOf(shown) {
   shown.stage ??= createStage({
     clip: live?.clip, shots: swing.shots, frames: live?.frames ?? [], box: swing.box, size: swing.size,
     moments: Object.fromEntries(Object.entries(swing.poses).map(([k, p]) => [k, { t: p.t, points: p.image }])),
-    through: triage(swing, { club: swing.club, miss: profile.miss, body: body() }).some((f) => faultById(f.id).frame === 'through'),
+    extra: triage(swing, { club: swing.club, miss: profile.miss, body: body() }).map((f) => faultById(f.id).frame).concat(faultById(settings.focus?.fault)?.frame ?? []),
   });
   return shown.stage;
 }
@@ -131,11 +136,12 @@ function letGo() {
   open = null;
 }
 
-async function begin(file) {
+async function begin(file, guest = null) {
   letGo();
   if (file.type && !file.type.startsWith('video/')) { open = { reason: 'not_video' }; return to('trouble'); }
   const mine = startJob();
   mine.file = file;
+  mine.guest = guest;
   to('working');
   try {
     const clip = await openVideo(file);
@@ -163,7 +169,7 @@ function stayAwake(signal) {
 function startJob() {
   const mine = { stop: new AbortController(), awake: new AbortController() };
   stayAwake(mine.awake.signal);
-  const page = workingPage({ profile, change: () => { keep(); mine.store?.(); }, cancel: () => { letGo(); to('home'); } });
+  const page = workingPage({ profile, change: () => { keep(); mine.store?.(); }, cancel: () => { const { guest } = mine; letGo(); if (guest) return openSaved(guest); to('home'); } });
   mine.page = page.el;
   mine.progress = (news) => { if (job === mine) page.progress(news, mine.width); };
   mine.open = (clip) => { mine.clip = clip; mine.width = clip.width; page.shape(clip.width, clip.height); };
@@ -206,6 +212,7 @@ async function land(live, mine) {
   }
   const swing = await makeRecord(read, live, profile);
   if (job !== mine) return live.clip.close(); // cancelled in the meantime
+  if (mine.guest) return landGuest(mine, { ...swing, guest: true, id: `guest-${swing.id}` }, live);
   mine.store = () => save({ ...swing, club: profile.club }); // at once: "Show my swing" may never be tapped, and nothing waits for the disk
   mine.store();
   mine.finish(() => {
@@ -220,6 +227,20 @@ async function land(live, mine) {
   });
 }
 
+/** Another golfer's swing: kept only when it can be compared, and never in the way of what the golfer does now. */
+async function landGuest(mine, theirs, live) {
+  const own = swings.find((s) => s.id === mine.guest);
+  if (own?.view === theirs.view) await save(theirs);
+  const compare = () => { openSaved(mine.guest); setTimeout(() => compareWith(theirs, 'Another golfer'), 60); }; // the page below is drawn first
+  mine.finish(() => {
+    job = null;
+    live.clip.close();
+    if (tab() === 'swing' && !document.querySelector('dialog[open]')) return compare();
+    screen = 'home';
+    toast('The other swing is ready', { label: 'Compare', run: compare });
+  });
+}
+
 function fail(mine, err, live) {
   mine.awake.abort();
   if (job !== mine || err.name === 'AbortError') return live?.clip.close(); // cancelled, or another video took over
@@ -230,7 +251,7 @@ function fail(mine, err, live) {
   const canMark = frames && ['no_swing', 'not_clean', 'starts_late', 'bad_order'].includes(reason);
   if (live && !canMark) live.clip.close();
   job = null;
-  open = { reason, file: mine.file, live: canMark ? { ...live, frames, known: err.known ?? {} } : null };
+  open = { reason, file: mine.file, guest: mine.guest, live: canMark ? { ...live, frames, known: err.known ?? {} } : null };
   if (tab() === 'swing') return to('trouble');
   screen = 'trouble';
   toast('That video did not work', { label: 'Show why', run: () => to('trouble') });
@@ -244,9 +265,8 @@ async function save(swing) {
 
 /** The drawn golfer needs no body model, never fails and is never saved. */
 async function sample(view) {
-  const running = job, before = open, { clip, frames, fps } = openSample(view);
-  const live = { clip, frames, fps, swings: [0], index: 0, redo: {}, source: { key: `sample-${view}`, filmed: Date.now() } };
-  const swing = await makeRecord(readSwing(frames, { heightCm: profile.heightCm }), live, profile);
+  const running = job, before = open, live = { ...openSample(view), swings: [0], index: 0, redo: {}, source: { key: `sample-${view}`, filmed: Date.now() } };
+  const swing = await makeRecord(live.dress(readSwing(live.measured, { heightCm: profile.heightCm })), live, profile);
   if (job !== running || open !== before) return; // something else was opened meanwhile
   letGo();
   open = { swing, live };
@@ -254,7 +274,7 @@ async function sample(view) {
 }
 
 function latest() {
-  const last = swings[swings.length - 1];
+  const last = own().at(-1);
   if (last) openSaved(last.id);
 }
 
@@ -278,10 +298,11 @@ async function remove(id) {
 }
 
 const troubleDoes = {
-  pick,
-  again: () => begin(open.file),
+  pick: () => (open?.guest ? rivals.click() : pick()),
+  again: () => begin(open.file, open.guest),
   read(moments) {
-    const { live } = open, mine = startJob();
+    const { live, guest } = open, mine = startJob();
+    mine.guest = guest;
     open = null;
     to('working');
     analyse(mine, live.source ?? { clip: live.clip, key: `hand-${Date.now()}`, filmed: Date.now() }, { moments });
@@ -305,9 +326,9 @@ async function redo(change) {
   shown.stage?.close(); // the old picture may show other moments than the new numbers
   shown.stage = null;
   try {
-    const read = readSwing(live.frames, { heightCm: profile.heightCm, ...live.redo });
+    const read = readSwing(live.measured ?? live.frames, { heightCm: profile.heightCm, ...live.redo });
     if (read.quality.stop.length) throw new Error('not_clean');
-    const swing = { ...await makeRecord(read, live, profile), club: shown.swing.club };
+    const swing = { ...await makeRecord(live.dress?.(read) ?? read, live, profile), club: shown.swing.club };
     if (open !== shown) return;
     shown.swing = swing;
     follow(swing);
@@ -334,11 +355,11 @@ function logFilm(swing) {
   toast('Third session logged. Week done.');
 }
 
-function startWork(f) {
+function startWork(f, root = null) {
   const { swing } = open, { focus } = settings;
   if (focus?.fault !== f.id || focus.view !== swing.view || focus.club !== swing.club) {
     if (focus?.done.length) keep({ past: [...settings.past, { fault: focus.fault, since: focus.since, until: Date.now() }] });
-    keep({ focus: { fault: f.id, metric: f.proof[0].id, view: swing.view, club: swing.club, handed: swing.setup.handed, since: Date.now(), from: swing.id, done: [], ticks: [] } });
+    keep({ focus: { fault: f.id, metric: f.proof[0].id, view: swing.view, club: swing.club, handed: swing.setup.handed, since: Date.now(), from: swing.id, root, done: [], ticks: [] } });
     if (focus) toast('Switched to a new fix', { label: 'Undo', run: () => { keep({ focus }); render(); } });
   }
   go('practice');
@@ -360,7 +381,23 @@ const changed = () => { keep(); render({ top: false }); };
 
 const about = () => aboutSheet(profile, () => keep(), changed);
 
+// ---------------------------------------------------------------- two swings side by side
+
+const rivals = h('input', { type: 'file', accept: 'video/*', hidden: true, onchange: () => { const [file] = rivals.files; rivals.value = ''; if (file) begin(file, open?.swing?.id ?? open?.guest ?? null); } });
+document.body.append(rivals);
+
+const chooseAnother = () => chooseRival({ swing: open.swing, swings, on: { compareVideo: () => rivals.click(), compareGoose, compareWith: (s) => compareWith(s, s.guest ? 'Another golfer' : 'You then') } });
+function compareWith(theirs, name) {
+  if (theirs && open?.swing) compareSheet({ mine: fit(open.swing), theirs: fit(theirs), name, units: profile.units, body: body(), on: { compare: chooseAnother, drop: theirs.guest && swings.some((s) => s.id === theirs.id) && (() => remove(theirs.id)) } });
+}
+/** The goose with a tidy swing, from the same side and as tall as the golfer. */
+async function compareGoose() {
+  const { view } = open.swing, live = { ...openSample(view, { handed: open.swing.setup.handed }), index: 0, source: { key: 'goose', filmed: Date.now() } };
+  compareWith(await makeRecord(live.dress(readSwing(live.measured, { heightCm: profile.heightCm })), live, profile), 'The goose');
+}
+
 const reportDoes = {
+  compare: chooseAnother,
   pick, sample, about, changed, redo,
   finish: () => { closeFix(); render(); },
   practice: () => go('practice'),
@@ -369,6 +406,7 @@ const reportDoes = {
   take: (i) => { const { live, stage } = open, mine = startJob(); stage.close(); open = null; to('working'); analyse(mine, live.source, { take: i }); },
   club: async (club) => { profile.club = club; keep(); open.swing = { ...open.swing, club }; follow(open.swing); await save(open.swing); render({ top: false }); },
   answer: (id, value) => { profile.checks = { ...profile.checks, [id]: value }; keep(); },
+  root: (fault, id) => { const { [fault]: _, ...rest } = profile.roots ?? {}; profile.roots = id ? { ...rest, [fault]: id } : rest; if (settings.focus?.fault === fault) keep({ focus: { ...settings.focus, root: id } }); changed(); },
   drop: () => remove(open.swing.id),
   async savePicture(blob) {
     const file = new File([blob], 'my-swing.jpg', { type: 'image/jpeg' });
@@ -436,7 +474,7 @@ nav[0].addEventListener('click', (e) => { if (tab() === 'swing') { e.preventDefa
 /** Back to the start of the Swing tab: the latest swing, or the first page. */
 function start() {
   if (job && tab() === 'swing') return;
-  const last = swings[swings.length - 1];
+  const last = own().at(-1);
   if (tab() === 'swing' && screen === 'report' && last && open?.swing?.id === last.id) return scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' });
   if (job) return to('working');
   letGo();
@@ -455,7 +493,8 @@ addEventListener('drop', (e) => {
   over = 0;
   document.body.classList.remove('dropping');
   const [file] = e.dataTransfer.files;
-  if (file) begin(file);
+  // Dropped on the sheet that asks for somebody to compare with, it is that somebody.
+  if (file) begin(file, document.querySelector('dialog .rivals') ? open?.swing?.id ?? null : null);
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

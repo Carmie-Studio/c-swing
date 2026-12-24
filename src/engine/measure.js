@@ -116,7 +116,8 @@ export function driftOf(poses, which, { view, handed }) {
   if (view === 'down_the_line' && which === 'impact' && seen(trail) - seen(lead) > 0.1) {
     return { x: moved(trail, 'x'), y: moved([S.trail('Foot')], 'y') };
   }
-  const planted = which === 'top' ? [...lead, ...trail] : lead;
+  if (view === 'down_the_line' && which === 'back' && seen(trail) - seen(lead) > 0.1) return { x: moved(trail, 'x'), y: moved(trail, 'y') };
+  const planted = ['top', 'back'].includes(which) ? [...lead, ...trail] : lead;
   return { x: moved(planted, 'x'), y: moved(planted, 'y') };
 }
 
@@ -144,6 +145,9 @@ export function measure(frames, found, setup, heightCm = 175) {
     top: poseAt(frames, events.top, 0.05 * back, planted),
     impact: poseAt(frames, events.impact, 0.07 * down, planted),
   };
+  const tBack = crossing(found, 0.04);
+  if (tBack !== null) poses.back = poseAt(frames, tBack, 0.04 * back, planted);
+  if (face) poses.down = poseAt(frames, events.top + 0.4 * down, 0.06 * down, planted);
   if (events.finish !== null) poses.finish = poseOver(frames, events.finish, Math.min(endOfClip, events.finish + 0.8 * down));
 
   const A = poses.address, ruler = rulerFrom(A, heightCm);
@@ -180,6 +184,8 @@ export function measure(frames, found, setup, heightCm = 175) {
   const angle = clamp(1.1 - setup.offAngle / 45, 0.25, 1);
   const speed = clamp((found.framesInDown - 2) / 6, 0.25, 1);
   const whole = found.clipped ? 0.45 : 1;
+  // Single knees, hips and shoulders suffer more than their middle when the phone stands off its line.
+  const single = clamp(1.5 - setup.offAngle / 16, 0.15, 1);
 
   const out = {};
   const put = (id, value, sure) => { if (Number.isFinite(value)) out[id] = { value, sure: clamp(sure, 0, 1) }; };
@@ -229,6 +235,17 @@ export function measure(frames, found, setup, heightCm = 175) {
     put('shift', toTarget * hipHit.x / wide, 0.9 * angle * speed * whole);
     put('headBehind', -toTarget * headHit.x / wide, 0.85 * angle * speed * whole);
 
+    // What the legs, the arms and the upper body did, in the golfer's own directions.
+    const point = (side, part) => (p) => p[side(part)], aside = (part, which) => (toTarget * moved(part, which).x) / wide;
+    put('trailKneeOut', -aside(point(S.trail, 'Knee'), 'top'), 0.8 * single * angle * whole);
+    put('leadKneeIn', -aside(point(S.lead, 'Knee'), 'top'), 0.8 * single * angle * whole);
+    put('leadKneeOut', aside(point(S.lead, 'Knee'), 'impact'), 0.75 * single * angle * speed * whole);
+    put('hitLean', lean('impact') - clamp(lean('address'), 0, 6), 0.8 * single * angle * speed);
+    put('trailArmTop', bendOf(poses.top, 'world', S.trail('Shoulder'), S.trail('Elbow'), S.trail('Wrist')), 0.5 * armSeen('top', S.trail));
+    const T = poses.top.image, sho = T[S.lead('Shoulder')], wri = T[S.lead('Wrist')];
+    put('armTop', Math.atan2(sho.y - wri.y, Math.abs(wri.x - sho.x)) * DEG, 0.65 * angle * armSeen('top', S.lead));
+    put('hipStart', hipStart(frames, found, setup, toTarget, cm), 0.6 * angle * clamp((found.framesInDown - 5) / 10, 0.1, 1) * whole);
+
     // Just after impact the arms cross the picture, so the flat angle is the honest one.
     const tThrough = throughTime(found);
     if (tThrough !== null) {
@@ -238,6 +255,10 @@ export function measure(frames, found, setup, heightCm = 175) {
     if (poses.finish) {
       const f = poses.finish.image, width = Math.abs(A.image[S.lead('Ankle')].x - A.image[S.trail('Ankle')].x) || 1;
       put('finishOver', toTarget * (f[S.lead('Ankle')].x - hipsOf(f).x) / width, 0.75 * angle);
+      put('finishLean', lean('finish'), 0.7 * single * angle);
+      // Below 0 the shoulders have traded places: the chest has turned past the target.
+      const across = (q) => q[LM.leftShoulder].x - q[LM.rightShoulder].x;
+      put('finishTurn', across(f) / (across(A.image) || 1), 0.65 * single * angle);
     }
   } else {
     const lean = (which) => toBall * leanFromVertical(hipsOf(poses[which].image), shouldersOf(poses[which].image));
@@ -257,11 +278,60 @@ export function measure(frames, found, setup, heightCm = 175) {
     put('headRise', -headHit.y, 0.8 * speed * whole);
     put('handsOut', cm(handsOut(found, toBall) * found.track.size), 0.65 * angle * speed);
 
+    // The trail side is the near one, so its hip, knee and foot are seen well.
+    const out = (part, which) => (toBall * moved(part, which).x) / line, trail = (part) => (p) => p[S.trail(part)];
+    const bow = (which) => bendOf(poses[which], 'image', S.trail('Hip'), S.trail('Knee'), S.trail('Ankle'));
+    put('hipDepth', -out(trail('Hip'), 'top'), 0.8 * single * angle * whole);
+    put('thrustTop', out(hipsOf, 'top'), 0.85 * single * angle * whole);
+    put('headIn', out(headOf, 'top'), 0.8 * single * angle * whole);
+    put('bendTop', lean('address') - lean('top'), 0.85 * angle);
+    put('trailKneeTop', bow('address') - bow('top'), 0.8 * single * angle);
+    put('heelUp', moved(trail('Foot'), 'impact').y - moved(trail('Heel'), 'impact').y, 0.6 * speed * whole);
+    // Where the weight sits over the foot, and small moves of the hands in and out, only hold when the phone stands on the line.
+    // Off the line, the way the hands go along it and the half stance between body and near foot look like in and out. Both are known, so they are taken out.
+    const along = hand * toBall * facingZ, half = 50 * dist3(A.world[LM.leftAnkle], A.world[LM.rightAnkle]);
+    if (setup.offAngle < 12) put('balance', overFeet(A.image, S.trail, toBall, (along * half) / ruler.cmPerPx), 0.7 * angle);
+    if (poses.back && setup.offAngle < 15) put('handsIn', out(handsOf, 'back') + (along * 42 * (heightCm / 178)) / line, 0.7 * angle * whole);
+    const t = poses.top.image, wing = jointAngle(t[S.trail('Elbow')], t[S.trail('Shoulder')], t[S.trail('Hip')]);
+    put('elbowFly', wing, 0.6 * angle * armSeen('top', S.trail));
+
     const hands = handsOf(poses.top.image), chest = shouldersOf(poses.top.image);
     put('handsPlane', Math.atan2(chest.y - hands.y, toBall * (chest.x - hands.x)) * DEG, 0.6 * angle);
   }
 
   return { metrics: out, poses, ruler, toTarget, toBall };
+}
+
+/** The moment on the way back when the hands pass this height over the hips, in body sizes. */
+function crossing({ track, events }, level) {
+  for (let i = 1; i < track.t.length; i++) {
+    const [a, b] = [track.h[i - 1], track.h[i]];
+    if (track.t[i] <= events.start || track.t[i] >= events.top || a >= level || b < level) continue;
+    return track.t[i - 1] + ((level - a) / (b - a)) * (track.t[i] - track.t[i - 1]);
+  }
+  return null;
+}
+
+/**
+ * When the hips start toward the target, as a share of the downswing: below 0 is before the hands
+ * have turned round, 0.5 is halfway down. Counted from the first 20 percent of their way.
+ */
+function hipStart(frames, { events }, setup, toTarget, cm) {
+  const down = events.impact - events.top, S = sides(setup.handed), planted = (f) => mean([S.lead('Heel'), S.lead('Foot'), S.lead('Ankle')].map((i) => f.image[i].x));
+  const use = frames.filter((f) => f.t > events.top - 1.2 * down && f.t <= events.impact + 1e-6), at = use.map((f) => toTarget * cm(hipsOf(f.image).x - planted(f)));
+  if (use.length < 8) return NaN;
+  const calm = at.map((_, i) => mean(at.slice(Math.max(0, i - 2), i + 3))), low = Math.min(...calm), from = calm.indexOf(low), way = calm[calm.length - 1] - low;
+  if (way < 4) return NaN; // hips that hardly move have no beginning
+  const begins = use.findIndex((_, i) => i >= from && calm[i] > low + 0.2 * way);
+  return (use[begins].t - events.top) / down;
+}
+
+/** Where the weight of the body is over the foot: 0 is the heel, 1 the toes. `aside` is what a phone off the line adds, in pixels. Shares of the body: Winter. */
+function overFeet(p, foot, toBall, aside = 0) {
+  const x = (a, b, k) => mid(a, b).x * k, part = (name) => mid(p[LM['left' + name]], p[LM['right' + name]]), hip = part('Hip'), sho = part('Shoulder'), knee = part('Knee');
+  const weight = headOf(p).x * 0.081 + x(hip, sho, 0.497) + part('Elbow').x * 0.056 + handsOf(p).x * 0.044 + x(hip, knee, 0.2) + x(knee, part('Ankle'), 0.122);
+  const heel = p[foot('Heel')].x, long = toBall * (p[foot('Foot')].x - heel);
+  return long > 0 ? (toBall * (weight - heel) - aside) / long : NaN;
 }
 
 /** Moment after impact when the hands reach the belly on the target side. */

@@ -3,7 +3,9 @@
 
 import { h, choice } from './dom.js';
 import { sheet } from './sheet.js';
+import { coachPicture } from './scene.js';
 import { MISSES } from '../coach/faults.js';
+import { COACHES } from '../sim/goose.js';
 import { CLUBS } from './words.js';
 
 const QUESTIONS = {
@@ -15,6 +17,13 @@ const QUESTIONS = {
 };
 
 const ask = (id, profile, say) => choice({ legend: QUESTIONS[id][0], name: id, options: QUESTIONS[id][1](), value: profile[id], onpick: (v) => say({ [id]: v }) });
+
+/** Which goose shows you the moves. */
+function coachChoice(profile, say) {
+  const box = choice({ legend: 'Your coach', name: 'coach', options: Object.entries(COACHES).map(([id, { name }]) => [id, [coachPicture(id), name]]), value: profile.coach, onpick: (v) => say({ coach: v }) });
+  box.classList.add('coach');
+  return box;
+}
 
 /** Height and weight. Every distance is measured with the height, so this one matters. */
 function bodySize(profile, say, weight = true) {
@@ -76,8 +85,8 @@ export function aboutSteps(profile, change, done) {
 /** Only the club, for every later video. It changes what is fine. */
 export const askClub = (profile, change) => ask('club', profile, (patch) => { Object.assign(profile, patch); change(patch); });
 
-/** All questions together, to change them later. The page is drawn again once it closes. */
+/** The coach and all questions together, to change them later. The page is drawn again once it closes. */
 export function aboutSheet(profile, change, closed) {
   const say = (patch) => { Object.assign(profile, patch); change(patch); };
-  sheet('Your details', h('form.about', { onsubmit: (e) => e.preventDefault() }, bodySize(profile, say), ['active', 'sore', 'miss', 'compare'].map((id) => ask(id, profile, say))), { onclose: closed });
+  sheet('Settings', h('form.about', { onsubmit: (e) => e.preventDefault() }, coachChoice(profile, say), bodySize(profile, say), ['active', 'sore', 'miss', 'compare'].map((id) => ask(id, profile, say))), { onclose: closed });
 }

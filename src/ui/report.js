@@ -4,7 +4,8 @@
 
 import { h, icon, group, row } from './dom.js';
 import { sheet } from './sheet.js';
-import { board, measured, cueCard, drill, bodyCheck, allNumbers, lower } from './parts.js';
+import { board, measured, why, cueCard, drill, bodyCheck, allNumbers, lower } from './parts.js';
+import { rootOf, targetOf, whyOf } from '../coach/causes.js';
 import { filmGuide } from './guide.js';
 import { NOTES, VIEWS, CLUBS, HANDS, SURE } from './words.js';
 import { show, size, fine, bandOf, sidesIn } from '../coach/metrics.js';
@@ -12,6 +13,7 @@ import { faultById } from '../coach/faults.js';
 import { triage, strengths, habit } from '../coach/triage.js';
 import { checksFor } from '../coach/body.js';
 import { marksFor } from '../coach/marks.js';
+import { videosOf } from '../coach/watch.js';
 import { matchPro, styleOf, STYLE_WORDS } from '../coach/match.js';
 import { progressOf, beganAt } from '../coach/progress.js';
 import { progressLine } from './progress.js';
@@ -43,9 +45,11 @@ export function reportPage({ swing, live, stage, look, profile, body, focus, swi
     : done ? ['Choose the next fix', on.finish]
       : focus && (same || busy) ? ['Go to practice', on.practice]
         : !lead ? (across ? ['Import another swing', on.pick] : [`Film from ${VIEWS[other]} next`, () => filmGuide({ view: other, handed, on })])
-          : ['Practice this', () => on.work(lead)];
+          : ['Practice this', () => on.work(lead, root)];
 
-  const numbers = allNumbers(swing, about), cue = lead && !done && cueCard(lead.id, about);
+  // The thought and the drill go to the cause as soon as we know it.
+  const root = lead ? rootOf(lead.id, swing, body)?.id ?? null : null;
+  const numbers = allNumbers(swing, about), cue = lead && !done && cueCard(targetOf(lead.id, root, body), about);
   const news = told && progressLine(progress, focus, about);
   stage.pin(h('button.round.share', { type: 'button', 'aria-label': 'Share this picture', onclick: async () => on.savePicture(await stage.picture()) }, icon('share')));
 
@@ -58,13 +62,14 @@ export function reportPage({ swing, live, stage, look, profile, body, focus, swi
         h('h1', T(faultById(lead.id).title)),
         main,
         busy && h('p.hint', `You are working on: ${sidesIn(lower(faultById(focus.fault).title), focus.handed)}.`),
-        busy && h('button.plain', { type: 'button', onclick: () => on.work(lead) }, 'Switch to this one'),
+        busy && h('button.plain', { type: 'button', onclick: () => on.work(lead, root) }, 'Switch to this one'),
         working && news && h('section.card', news),
         measured(lead, about),
         h('p.sure', sure),
         h('p.why', T(faultById(lead.id).why)),
+        why(lead.id, swing, about, real && ((id) => on.root(lead.id, id))),
         cue.el,
-        drill(lead.id, about)];
+        drill(lead.id, about, root)];
   const el = h('div.report', stage.el, h('div.words', words,
     good && h('p.good', T(good.text), h('small', T(show(good.id, swing.metrics[good.id].value, { units, view })))),
     rows()));
@@ -75,6 +80,7 @@ export function reportPage({ swing, live, stage, look, profile, body, focus, swi
     const tests = lead ? checksFor(faultById(lead.id), body).slice(0, 2).length : 0;
     return group(
       rest.length > 0 && row('Also seen', `${rest.length} smaller ${rest.length === 1 ? 'thing' : 'things'}`, () => alsoSeen()),
+      real && row('Compare', 'Side by side', on.compare),
       row('The pro most like you', match.pro.name, () => sheet('The pro most like you', proPart(match, { units, about, lead, swing, edit: on.about }))),
       lead && row('Body check', tests ? `${tests} short ${tests === 1 ? 'test' : 'tests'}` : 'One exercise', () => sheet('Body check', bodyCheck(lead.id, about, on.answer), { onclose: on.changed })),
       row('Details', `${numbers.good} of ${numbers.of} in range`, details));
@@ -87,10 +93,17 @@ export function reportPage({ swing, live, stage, look, profile, body, focus, swi
         h('h3', board(f.level), T(faultById(f.id).title)),
         measured(f, about),
         h('p', T(faultById(f.id).why)),
+        because(f),
         h('div.two',
           h('button.quiet', { type: 'button', onclick: () => close(() => { stage.show(marks(f)); scrollTo({ top: 0 }); }) }, 'Show me'),
-          real && h('button.quiet', { type: 'button', onclick: () => close(() => on.work(f)) }, 'Practice this')))),
+          real && h('button.quiet', { type: 'button', onclick: () => close(() => on.work(f, rootOf(f.id, swing, body)?.id ?? null)) }, 'Practice this')))),
     ]);
+  }
+
+  /** The cause of a smaller thing in one line. */
+  function because(f) {
+    const [r] = whyOf(f.id, swing, body);
+    return r && h('p', h('strong', r.how === 'often' ? 'Often because:' : 'Because:'), ` ${T(lower(r.name))}.`);
   }
 
   function details() {
@@ -111,7 +124,7 @@ export function reportPage({ swing, live, stage, look, profile, body, focus, swi
       h('p.hint', 'The ranges are our own estimate, and wide on purpose: good golfers differ.'),
       numbers.el,
       group(
-        row('Your details', null, () => close(on.about)),
+        row('Settings', null, () => close(on.about)),
         row('How to film', null, () => close(() => filmGuide({ handed, on }))),
         real && row('Delete this swing', null, () => close(on.drop), 'warn')),
     ].filter(Boolean));
@@ -130,7 +143,7 @@ const tall = (cm, units) => {
 
 /** You next to the tour player with the most similar body and motion. */
 function proPart(match, { units, about, lead, swing, edit }) {
-  const { pro, mine, body, close, mirrored, example, others } = match, T = (s) => sidesIn(s, about.handed), { bend } = swing.metrics;
+  const { pro, mine, body, close, mirrored, example, others } = match, videos = videosOf(match.pro.name, about.view), T = (s) => sidesIn(s, about.handed), { bend } = swing.metrics;
   const rows = [
     ['Height', tall(about.body.heightCm, units), tall(pro.cm, units)],
     // How alike, not a label: nobody needs a word for a stranger's body.
@@ -149,7 +162,8 @@ function proPart(match, { units, about, lead, swing, edit }) {
       rows.map(([name, me, them]) => h('div', { role: 'row', className: me === them || them === 'Similar' ? 'tr same' : 'tr' }, h('span', { role: 'rowheader' }, name), h('span', { role: 'cell' }, me), h('span', { role: 'cell' }, them)))),
     h('section.card.take', h('h3', !lead || example ? 'Borrow this' : 'Borrow this later'), h('p', T(pro.borrow))),
     h('section.card.leave', h('h3', 'Leave this'), h('p', T(pro.leave))),
-    example && lead && h('p', h('strong', 'A good model for your fix.'), ` Search for a slow motion video of ${pro.name}, filmed from ${VIEWS[about.view]}, and watch only this one thing.`),
+    example && lead && h('p', h('strong', 'A good model for your fix.'), ` ${videos.length ? 'Watch' : `Search for a slow motion video of ${pro.name}, filmed from ${VIEWS[about.view]}, and watch`} only this one thing.`),
+    videos.length > 0 && group(videos.map((v) => h('a.line', { href: v.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', `Watch ${pro.name.split(' ').at(-1)} swing`), h('small', v.channel)))),
     about.body.sore && h('p', 'With something sore, borrow the rhythm and the balance, not the big turn.'),
     mirrored && h('p', `${pro.name} plays ${pro.plays} handed. Watch in a mirror, or flip the video.`),
     !mine.build && h('button.quiet', { type: 'button', onclick: edit }, 'Add your weight to match your build too'),

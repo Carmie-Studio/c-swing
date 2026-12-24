@@ -1,7 +1,7 @@
 // One number over time, with the fine range behind it. One line, one axis.
 
 import { h, day } from './dom.js';
-import { METRICS, show, fine, sidesIn } from '../coach/metrics.js';
+import { METRICS, show, fine, sidesIn, worded } from '../coach/metrics.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs, ...kids) => {
@@ -42,7 +42,7 @@ export function trend({ id, points, band, side, since, about }) {
       const at = y(v * inch);
       art.append(svg('line', { class: 'grid', x1: L, x2: W - R, y1: at, y2: at }));
       const t = svg('text', { class: 'axis', x: L - 8, y: at + 4, 'text-anchor': 'end' });
-      t.textContent = m.unit === 'share' ? `${Math.round(v * 100)}%` : `${Number(v.toFixed(2))}${m.unit === 'deg' ? '°' : ''}`;
+      t.textContent = worded(id) ? `${Math.round(v * 100)}%` : `${Number(v.toFixed(2))}${m.unit === 'deg' ? '°' : ''}`;
       art.append(t);
     }
     const name = svg('text', { class: 'axis', x: L + 8, y: Math.min(low - 8, Math.max(top + 16, Top + 16)) });

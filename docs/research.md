@@ -50,6 +50,15 @@ What we left out on purpose: scores, streaks, feeds, chat, courses, pop-ups and 
 * **Protect the back.** TPI links [leaning toward the target at the top](https://www.mytpi.com/improve-my-game/swing-characteristics/reverse-spine-angle) with low back pain. A [review](https://pmc.ncbi.nlm.nih.gov/articles/PMC9219256/) says that link rests on very few studies, so the app only says it may put more load on the back.
 * **Only rank what the camera sees.** A [2026 preprint](https://arxiv.org/abs/2611.11515) with the same body model spotted early extension well from the side (0.91 of 1.0) and over the top less well without the club (0.88, against 0.975 with it).
 
+## Why faults happen
+
+In December 2026 we read about 220 pages on the reasons behind swing faults: TPI, GOLFTEC, Sportsbox, HackMotion, GOLF.com, Golf Monthly and the studies they point to. The result is [causes.md](causes.md), with the pages for every fault. What we learned:
+
+* **Hips that never turned are a common root of early extension**, but not the only one. Teachers also name weight that rocks to the toes, steep arms and a push from the trail toes. One [writer with measured swings](https://golf.com/instruction/sportsbox-ai-exposed-flaws-golf-swing-play-smart/) found golfers who turn too much and too early. So the app looks before it tells anybody to turn more.
+* **Turn at the top does not separate good from weak golfers well.** [Handicap 1 and 31 golfers](https://www.jssm.org/jssm-09-127.xml-Fulltext) did not differ clearly there. So turn alone never becomes the first fix.
+* **Teachers disagree about the trail knee.** GOLFTEC wants it to lose a little bend, others show tour players who keep it. The app only speaks up when it locks or sits down.
+* **Published numbers for the trail hip** come from single players: about 7.6 cm back at the top, against 4.8 cm in a test with a hip held still. Our limit is lower, because the body model plays moves down.
+
 ## How people learn a movement
 
 * Repeat first, then mix. A [2024 review of 52 golf trials](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2024.1324615/full) rates a gradual move from the same shot to changing shots among the best options. Most trials were putting by beginners.

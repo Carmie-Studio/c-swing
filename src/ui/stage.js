@@ -4,7 +4,8 @@
 import { h, icon, calm } from './dom.js';
 import { aim, paintBody, paintMarks } from './paint.js';
 
-const MOMENTS = { address: 'Address', top: 'Top', impact: 'Impact', through: 'After', finish: 'Finish' };
+const MOMENTS = { address: 'Address', back: 'Back', top: 'Top', down: 'Down', impact: 'Impact', through: 'After', finish: 'Finish' };
+const EXTRA = ['back', 'down', 'through']; // only some findings need them
 const BY_HAND = ['address', 'top', 'impact', 'finish'];
 
 /**
@@ -14,12 +15,12 @@ const BY_HAND = ['address', 'top', 'impact', 'finish'];
  * @param box      visible part of the picture, from cropFor
  * @param size     { width, height } of the whole picture
  * @param moments  { address: { t, points }, ... } known key moments
- * @param through  true to offer the moment after impact as well: only some findings need it
+ * @param extra    moments to offer besides the usual ones: back, down, through
  * @param onmark   given when the golfer points the moments out: called with (moment, time)
  */
-export function createStage({ clip, shots = {}, frames = [], box, size, moments, through = false, onmark }) {
+export function createStage({ clip, shots = {}, frames = [], box, size, moments, extra = [], onmark }) {
   let at = null, key = null, marks = null, playing = false, stopped = false, lines = Boolean(onmark);
-  const names = onmark ? BY_HAND : Object.keys(MOMENTS).filter((k) => moments[k] && (clip || shots[k]) && (k !== 'through' || through));
+  const names = onmark ? BY_HAND : Object.keys(MOMENTS).filter((k) => moments[k] && (clip || shots[k]) && (!EXTRA.includes(k) || extra.includes(k)));
   const pictures = {};
 
   const canvas = h('canvas', { role: 'img', 'aria-label': 'Your swing' });

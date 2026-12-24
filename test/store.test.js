@@ -7,8 +7,8 @@ import { readSwing } from '../src/engine/read.js';
 
 const shelf = new Map();
 globalThis.localStorage = { getItem: (k) => shelf.get(k) ?? null, setItem: (k, v) => shelf.set(k, v) };
-shelf.set('c-swing', JSON.stringify({ profile: { heightCm: 'tall', club: 'putter', sore: 'back', checks: { toes: 'no', magic: 'yes' }, asked: true }, focus: { fault: 'gone', metric: 'sway' } }));
-const { settings, soundSwing, importAll, allSwings, exportAll } = await import('../src/store.js');
+shelf.set('c-swing', JSON.stringify({ profile: { heightCm: 'tall', club: 'putter', sore: 'back', checks: { toes: 'no', magic: 'yes' }, coach: 'duck', asked: true }, focus: { fault: 'gone', metric: 'sway' } }));
+const { settings, soundSwing, importAll, allSwings, exportAll, dropAll, keep } = await import('../src/store.js');
 
 const read = readSwing(filmSwing(simulateSwing({ sway: 0.1 }), 'face_on', { fps: 60 }).frames);
 const swing = JSON.parse(JSON.stringify({
@@ -19,7 +19,7 @@ const swing = JSON.parse(JSON.stringify({
 const file = (swings, more = {}) => new Blob([JSON.stringify({ app: 'c-swing', version: 1, swings, ...more })]);
 
 test('damaged settings fall back to the defaults, one by one', () => {
-  assert.deepEqual([settings.profile.heightCm, settings.profile.club, settings.profile.sore, settings.profile.asked], [175, 'iron', 'back', true]);
+  assert.deepEqual([settings.profile.heightCm, settings.profile.club, settings.profile.sore, settings.profile.coach, settings.profile.asked], [175, 'iron', 'back', 'white', true]);
   assert.deepEqual(settings.profile.checks, { toes: 'no' });
   assert.equal(settings.focus, null);
 });
@@ -52,4 +52,12 @@ test('a swing saved by another version stays, without the numbers this one does 
   assert.equal(await importAll(file([older])), 1);
   const back = (await allSwings()).find((s) => s.id === 'older');
   assert.ok(back && back.metrics.sway && !back.metrics.gone);
+});
+
+test('deleting everything takes the chosen reasons along', async () => {
+  settings.profile.roots = { earlyExtension: 'hipsStuck' };
+  keep();
+  await dropAll().catch(() => {});
+  assert.deepEqual(settings.profile.roots, {});
+  assert.ok(!shelf.get('c-swing').includes('hipsStuck'));
 });
